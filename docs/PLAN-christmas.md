@@ -60,7 +60,11 @@ present for the coins (its bow lifting a little in the second frame), two for th
 chest, each a box seen from a little above with its top and right side, a ribbon crossed over it and a bow. Papers from the crypt's
 palette: red tied in gold, green in red, mourning black in bone, ivory printed with little skulls tied in violet, violet in bone,
 gold in red. Every bow's knot is the brightest gold, for the twinkle the gold has (`crawl_glint`). Shown on each run's floor, the
-chest's heap large, and at half size as a side passage shows the gold.
+chest's heap large, and at half size as a side passage shows the gold. The second sheet (`presents_draft2.png`), at the owner's word
+with more of the crypt: shapes (a coffin stood on its foot, its tie crossing at the shoulders; a gold reliquary casket under a low
+roof of lead with a gold cross), ties (ribbon, an iron chain with a gold padlock, black lace), what sits on top (a bow, a wax seal
+pressed with a skull, a dark rose, a bone skull charm), papers (damask's quatrefoils, bats, a cobweb, little skulls, mourning
+black), and a cobweb strung down the chest's heap. Every pile keeps some gold for the twinkle.
 
 ## The switch (step 1, built)
 
@@ -114,3 +118,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
   (`wreaths_draft2.png`). Waiting on the owner's look, and on how the four are shared out.
 - 28 November 2026: the wreaths approved ("Looks great"), shared out at random. The presents' first sheet
   (`presents_draft1.png`). Waiting on the owner's look.
+- 28 November 2026: the presents' second sheet, more of the crypt (`presents_draft2.png`). Waiting on the owner's look.
