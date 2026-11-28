@@ -9,7 +9,7 @@ is. With it off, nothing of the game may move (the dream's log line for line aga
    HELP menu (off, on, by the date). Not saved in a grave, so no new save version.
 2. **Wreaths.** Every wall torch, in the crypt and in the side passages, becomes a wreath with a candle at its middle, giving the
    same light. Wall torches only: no new hanging light. Some variety between wreaths.
-3. **Trees.** Two trees (the third sheet's III and IV, if approved). In the crypt: solid, lit, placed by the generator within a
+3. **Trees.** Two trees, the third sheet's III and IV (approved; see 7). In the crypt: solid, lit, placed by the generator within a
    budget, and by hand in the World Editor, where hand-placed trees may go past the budget. In side passages: dressing only, lit.
 4. **Presents.** Gold becomes presents tied with a bow, each rank bigger and more of them to a pile.
 5. **Santa hats.** The skeletons, the rats in the side passages, and the merchant. Eyes stay bright under them.
