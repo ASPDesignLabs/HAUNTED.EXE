@@ -41,6 +41,7 @@ enum {                              /* the tiles, row-major, C_CLEAR where the b
     ST_BELL0, ST_BELL1, ST_BELL2,                                  /* a bell on its bracket: at rest, swung one way, the other */
     ST_CLIMB,                                                      /* a chain to climb: heavier than the platforms' */
     ST_RAT0, ST_RAT1, ST_LING0, ST_LING1,                          /* vermin (docs/PLAN-vermin.md): a rat running, a spiderling, two steps each */
+    ST_SPIKES_DN, ST_SPIKES_L, ST_SPIKES_R, ST_SPIKEBLOCK,   /* spikes every way, and the spiked block (docs/PLAN-side.md, 2l) */
     NST
 };
 

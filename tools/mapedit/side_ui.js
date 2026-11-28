@@ -16,12 +16,22 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1
 function tileCanvas(draw) { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); draw(g, rng(draw.toString().length * 31 + 7)); return c; }
 function speckle(g, r, cols, wts) { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = r(); let k = 0, a = wts[0]; while (v > a && k < wts.length - 1) a += wts[++k]; g.fillStyle = cols[k]; g.fillRect(x, y, 1, 1); } }
 const STONE = ['#55505e', '#645e6d', '#47424f', '#736c7c'], BACK = ['#2a2630', '#302b36', '#232028'], BRICK = ['#8a3a2c', '#9c4634', '#743024'];
+function spikeTurn(way) {                         /* the spikes tile turned: 1 down, 2 left (out of a wall on the right), 3 right (2l) */
+  return tileCanvas((g, r) => {
+    speckle(g, r, BACK, [0.7, 0.15, 0.15]);
+    for (let s = 0; s < 4; s++) { const cx = s * 4 + 2; for (let y = 6; y < 16; y++) { const h = ((y - 6) * 2 / 9) | 0;
+      for (let x = cx - h - 1; x <= cx + h; x++) { g.fillStyle = x < cx ? '#b8bcc4' : '#6a6e76'; const X = way === 1 ? x : way === 2 ? y : 15 - y, Y = way === 1 ? 15 - y : x; g.fillRect(X, Y, 1, 1); } } }
+  });
+}
 const TILE = {
   '#': tileCanvas((g, r) => { speckle(g, r, STONE, [0.6, 0.2, 0.2]); g.fillStyle = '#2b2830'; g.fillRect(0, 7, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(7, 0, 1, 7); g.fillRect(3, 8, 1, 7); g.fillRect(12, 8, 1, 7); g.fillStyle = '#8a8394'; g.fillRect(0, 0, 7, 1); g.fillRect(8, 0, 8, 1); g.fillRect(0, 8, 3, 1); g.fillRect(4, 8, 8, 1); }),
   '%': tileCanvas((g, r) => { speckle(g, r, BRICK, [0.6, 0.2, 0.2]); g.fillStyle = '#5c4a3c'; for (let y = 3; y < 16; y += 4) g.fillRect(0, y, 16, 1); for (let y = 0; y < 16; y += 4) for (let x = ((y / 4) & 1) * 4; x < 16; x += 8) g.fillRect(x + 7, y, 1, 3); }),
   ',': tileCanvas((g, r) => { speckle(g, r, BACK, [0.7, 0.15, 0.15]); g.fillStyle = '#1a171e'; g.fillRect(0, 7, 16, 1); g.fillRect(0, 15, 16, 1); g.fillRect(9, 0, 1, 7); g.fillRect(2, 8, 1, 7); }),
   '.': tileCanvas((g, r) => { speckle(g, r, ['#0e0c12', '#121016', '#0b0a0e'], [0.7, 0.15, 0.15]); }),
   '=': tileCanvas((g, r) => { speckle(g, r, BACK, [0.7, 0.15, 0.15]); g.fillStyle = '#8a5530'; g.fillRect(0, 1, 16, 5); g.fillStyle = '#b07040'; g.fillRect(0, 1, 16, 1); g.fillStyle = '#4d2e18'; g.fillRect(0, 5, 16, 1); g.fillStyle = '#7a7f88'; g.fillRect(2, 6, 3, 3); g.fillRect(11, 6, 3, 3); }),
+  v: spikeTurn(1), '<': spikeTurn(2), '>': spikeTurn(3),      /* spikes every way (2l): the floor's turned */
+  '*': tileCanvas((g, r) => { speckle(g, r, BACK, [0.7, 0.15, 0.15]); g.fillStyle = '#5a5e66'; g.fillRect(3, 3, 10, 10); g.fillStyle = '#8a8f99'; g.fillRect(3, 3, 10, 1); g.fillRect(3, 3, 1, 10);
+    g.fillStyle = '#b8bcc4'; [5, 10].forEach(p => { g.fillRect(p - 1, 2, 3, 1); g.fillRect(p, 0, 1, 2); g.fillRect(p - 1, 13, 3, 1); g.fillRect(p, 14, 1, 2); g.fillRect(2, p - 1, 1, 3); g.fillRect(0, p, 2, 1); g.fillRect(13, p - 1, 1, 3); g.fillRect(14, p, 2, 1); }); g.fillStyle = '#d2473b'; g.fillRect(5, 0, 1, 1); }),
   '^': tileCanvas((g, r) => { speckle(g, r, BACK, [0.7, 0.15, 0.15]); for (let s = 0; s < 4; s++) { const cx = s * 4 + 2; for (let y = 6; y < 16; y++) { const h = ((y - 6) * 2 / 9) | 0; g.fillStyle = '#b8bcc4'; g.fillRect(cx - h - 1, y, h + 1, 1); g.fillStyle = '#6a6e76'; g.fillRect(cx, y, h + 1, 1); } } g.fillStyle = '#d2473b'; g.fillRect(6, 7, 1, 2); }),
   '~': tileCanvas((g, r) => { speckle(g, r, ['#3d6a26', '#4a7a2e', '#335a20'], [0.6, 0.2, 0.2]); g.fillStyle = '#9fd06a'; for (let x = 0; x < 16; x++) g.fillRect(x, 2 + Math.round(Math.sin(x * 0.8)), 1, 1); g.fillStyle = '#c6f2a8'; g.fillRect(4, 9, 1, 1); g.fillRect(11, 12, 1, 1); }),
   /* the kit's two letters (27 November): wet slate, a cobweb over the back wall */
@@ -161,7 +171,11 @@ function build() {
   };
   T.selectBtn = tb('sdMode', 'Select', ICON.select, { kind: 'select' }, 'Choose a thing to change it; drag it to move it. Choose nothing for the passage itself.');
   tb('sdMode', 'Erase', ICON.erase, { kind: 'erase' }, 'Click a thing to take it away.');
-  SC.TILES.split('').filter(ch => ch !== 'S' && ch !== 'W').forEach(ch => tb('sdTiles', SC.TILE_NAMES[ch], TILE[ch], { kind: 'tile', ch }, 'Paint ' + SC.TILE_NAMES[ch].toLowerCase() + '. Shift and drag for a box of it.'));
+  const SPIKE_SAYS = { '^': 'Spikes up from a floor: harm to what stands in them.', v: 'Spikes down from a roof: paint them under stone; harm to a head that rises into them.',
+    '<': 'Spikes pointing left, out of a wall on their right: paint them beside the wall; harm to what walks or falls against them.',
+    '>': 'Spikes pointing right, out of a wall on their left: paint them beside the wall; harm to what walks or falls against them.',
+    '*': 'A spiked block: stone, solid, with points on every side; harm from whichever side it is touched, stood on or struck from below.' };
+  SC.TILES.split('').filter(ch => ch !== 'S' && ch !== 'W').forEach(ch => tb('sdTiles', SC.TILE_NAMES[ch], TILE[ch], { kind: 'tile', ch }, (SPIKE_SAYS[ch] ? SPIKE_SAYS[ch] + ' ' : 'Paint ' + SC.TILE_NAMES[ch].toLowerCase() + '. ') + 'Shift and drag for a box of it.'));
   tb('sdWays', 'Doorway', ICON.door, { kind: 'thing', p: 'door' }, 'Click the tile a doorway stands on its foot in; it is two tiles high. Up goes through it.');
   tb('sdWays', 'Goal doorway', ICON.goal, { kind: 'thing', p: 'goal' }, 'Leaving by the goal finishes the passage: a life back.');
   tb('sdWays', 'Platform', ICON.plat, { kind: 'thing', p: 'plat' }, 'A platform that goes back and forth. Its way, distance and speed are in CHOSEN.');
@@ -243,7 +257,7 @@ function draw() {
   g.imageSmoothingEnabled = false;
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) g.drawImage(TILE[m.grid[y * m.w + x]] || TILE['.'], x * z, y * z, z, z);
   (m.cuts || []).forEach(c => {                    /* slopes (2k): what is cut away shows the back wall; the face a pale line */
-    if (!SC.SOLID.has(m.grid[c.y * m.w + c.x])) return;
+    if (!SC.CUTTABLE.has(m.grid[c.y * m.w + c.x])) return;
     for (let u = 0; u < 16; u++) {
       const h = Math.max(0, Math.min(16, c.l + (c.r - c.l) * (u + 0.5) / 16)), o0 = c.ceil ? h : 0, o1 = c.ceil ? 16 : 16 - h;
       if (o1 > o0) g.drawImage(TILE[','], u, o0, 1, o1 - o0, c.x * z + u * z / 16, c.y * z + o0 * z / 16, z / 16 + 0.5, (o1 - o0) * z / 16);
@@ -388,7 +402,7 @@ const selected = () => T.sel == null ? null : T.map.things.find(t => t.id === T.
 function paint(x, y) {
   if (!inMap(x, y)) return;
   T.map.grid[y * T.map.w + x] = T.tool.ch;
-  if (!SC.SOLID.has(T.tool.ch) && T.map.cuts) T.map.cuts = T.map.cuts.filter(c => c.x !== x || c.y !== y);   /* no longer stone: no cut (2k) */
+  if (!SC.CUTTABLE.has(T.tool.ch) && T.map.cuts) T.map.cuts = T.map.cuts.filter(c => c.x !== x || c.y !== y);   /* no longer stone: no cut (2k) */
 }
 /* slopes (2k): the tool's grade, its way and whether it hangs; a click cuts, again takes the next piece, after the last uncuts; a drag
  * lays the pieces in turn over the tiles it crosses */
@@ -403,7 +417,7 @@ function slopeSet(x, y, cont) {
   const tl = T.tool, m = T.map;
   m.cuts = (m.cuts || []).filter(c => c.x !== x || c.y !== y);
   if (!tl.g) return;
-  if (!SC.SOLID.has(m.grid[y * m.w + x])) { E.toast('A SLOPE IS CUT FROM STONE, BRICK OR SLATE'); return; }
+  if (!SC.CUTTABLE.has(m.grid[y * m.w + x])) { E.toast('A SLOPE IS CUT FROM STONE, BRICK OR SLATE'); return; }
   const segs = SC.gradeSegs(tl.g, $('sdSlLeft').checked), ceil = $('sdSlCeil').checked;
   const k = cont != null ? cont : 0;
   if (k >= segs.length) return;                                   /* (past its last piece: left whole) */

@@ -149,7 +149,10 @@ static int sd_haz_family(int k) {
     }
 }
 
-static int sd_solid_ch(int c) { return c == '#' || c == '%' || c == 'S'; }
+static int sd_solid_ch(int c) { return c == '#' || c == '%' || c == 'S' || c == '*'; }
+/* spikes (2l, the owner's, 28 November): ^ up from a floor, v down from a roof, < out of a wall to the right, > out of a wall to the left;
+ * * a block of stone spiked on every side, solid, harm from whichever side it is touched */
+static int sd_spiky(int c) { return c == '^' || c == 'v' || c == '<' || c == '>' || c == '*'; }
 static int sd_name(const char *s, const char *prefix, int *v) {    /* a name in drawn_text.c's table, of the kind asked */
     if (strncmp(s, prefix, strlen(prefix))) return 0;
     for (unsigned i = 0; i < sizeof DXT_NAMES / sizeof DXT_NAMES[0]; i++) if (!strcmp(DXT_NAMES[i].n, s)) { *v = DXT_NAMES[i].v; return 1; }
@@ -208,7 +211,7 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
             if (rows >= L->h) SDBAD("more ROWs than SIZE gives (%d)", L->h);
             for (int x = 0; x < L->w; x++) {
                 int c = w[1][1 + x];
-                if (!strchr("#%,.=^~FSW", c)) SDBAD("a letter the game has no tile for: %c", c);
+                if (!strchr("#%,.=^~FSWv<>*", c)) SDBAD("a letter the game has no tile for: %c", c);
                 if (c == 'F') {                                     /* a falling block: a thing, the dark behind it */
                     if (L->nth >= SD_THINGS) SDBAD("more than %d things", SD_THINGS);
                     L->th[L->nth++] = (SdThing){ SDT_FALL, x, rows, 1, 1, 0, 0, 0, { 0.45f, 4.0f, 0.0f, 0.0f }, "" };
@@ -236,7 +239,7 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
         if (!strcmp(op, "CUT")) {                                   /* CUT x y l r [CEIL]: a slope cut in a stone tile (2k) */
             if (L->ncut >= SD_CUTS) SDBAD("more than %d cut tiles", SD_CUTS);
             if (n < 5 || iv[1] < 0 || iv[2] < 0 || iv[1] >= L->w || iv[2] >= L->h) SDBAD("CUT wants a tile in the map and its two heights");
-            if (!sd_solid_ch(L->t[iv[2]][iv[1]])) SDBAD("CUT on a tile that is not stone, brick or slate");
+            if (!sd_solid_ch(L->t[iv[2]][iv[1]]) || L->t[iv[2]][iv[1]] == '*') SDBAD("CUT on a tile that is not stone, brick or slate");
             if (iv[3] < -48 || iv[3] > 64 || iv[4] < -48 || iv[4] > 64 || iv[3] == iv[4] || (iv[3] <= 0 && iv[4] <= 0) || (iv[3] >= 16 && iv[4] >= 16))
                 SDBAD("a cut's heights are -48 to 64, not equal, and leave something of the tile both cut and standing");
             for (int k = 0; k < L->ncut; k++) if (L->cut[k].x == iv[1] && L->cut[k].y == iv[2]) SDBAD("two cuts on one tile");

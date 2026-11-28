@@ -92,6 +92,39 @@ static void spikes(uint8_t *t) {
     tp(t, 6, 7, rc(R_BLOOD, 9)); tp(t, 6, 8, rc(R_BLOOD, 7)); tp(t, 7, 9, rc(R_BLOOD, 6));
     for (int x = 0; x < STS; x++) tp(t, x, 15, rc(R_IRON, 3));
 }
+/* spikes every way (2l): the floor's turned, their base against the stone they come out of; and a block of stone spiked all round */
+static void spikes_turn(uint8_t *t, int way) {                     /* 1 down from a roof, 2 left out of a wall on the right, 3 right */
+    const uint8_t *u = side_tile[ST_SPIKES];
+    tclear(t);
+    for (int y = 0; y < STS; y++) for (int x = 0; x < STS; x++) {
+        uint8_t c = u[y * STS + x];
+        if (c == C_CLEAR) continue;
+        int dx = way == 1 ? x : way == 2 ? y : STS - 1 - y, dy = way == 1 ? STS - 1 - y : x;
+        tp(t, dx, dy, c);
+    }
+}
+static void spike_block(uint8_t *t) {
+    tclear(t);
+    for (int y = 3; y <= 12; y++) for (int x = 3; x <= 12; x++) {   /* the stone, bevelled: lit above and left */
+        int k = 7 + (int)(hs(x, y, 811) % 3) - 1;
+        if (y == 3 || x == 3) k = 11; else if (y == 12 || x == 12) k = 4;
+        tp(t, x, y, rc(R_STONE, k));
+    }
+    tp(t, 6, 6, rc(R_STONE, 4)); tp(t, 9, 8, rc(R_STONE, 4)); tp(t, 7, 10, rc(R_STONE, 5));   /* pits in it */
+    for (int s = 0; s < 2; s++) {                                  /* two points a side, iron */
+        int p = 5 + s * 5;
+        for (int d = 0; d < 3; d++) {
+            int half = d < 1 ? 1 : 0;
+            for (int w = -half; w <= half; w++) {
+                tp(t, p + w, 2 - d, rc(R_IRON, w < 0 ? 11 : 13 - d));   /* up */
+                tp(t, p + w, 13 + d, rc(R_IRON, w < 0 ? 8 : 10 - d));  /* down */
+                tp(t, 2 - d, p + w, rc(R_IRON, w < 0 ? 11 : 12 - d));   /* left */
+                tp(t, 13 + d, p + w, rc(R_IRON, w < 0 ? 7 : 9 - d));   /* right */
+            }
+        }
+    }
+    tp(t, 5, 0, rc(R_BLOOD, 9)); tp(t, 15, 10, rc(R_BLOOD, 7));    /* old blood on two of them */
+}
 static void water(uint8_t *t, int frame, int deep) {
     tclear(t);
     for (int x = 0; x < STS; x++) {
@@ -668,6 +701,7 @@ void side_art_init(void) {
     brick(side_tile[ST_BRICK_TOP], 6); lip(side_tile[ST_BRICK_TOP], 6);
     ledge(side_tile[ST_LEDGE]);
     spikes(side_tile[ST_SPIKES]);
+    spikes_turn(side_tile[ST_SPIKES_DN], 1); spikes_turn(side_tile[ST_SPIKES_L], 2); spikes_turn(side_tile[ST_SPIKES_R], 3); spike_block(side_tile[ST_SPIKEBLOCK]);
     for (int f = 0; f < 4; f++) water(side_tile[ST_WATER0 + f], f, 0);
     water(side_tile[ST_WATER_DEEP], 0, 1);
     fall_block(side_tile[ST_FALL], 0); fall_block(side_tile[ST_FALL_CRACK], 1);

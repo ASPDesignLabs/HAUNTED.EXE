@@ -122,3 +122,5 @@ else (`src/art/parts/vermin.c`, `src/art/side_art.c`):
   on the branch, not kept apart), the sheet renamed `vermin_approved.png`. Left: the owner's hand on the five in play, and putting them
   in the built-in levels and passages, which is theirs to draw.
 
+**28 November, later.** Rats and spiderlings follow slopes (docs/PLAN-side.md, 2l): rats as the dead walk them, spiderlings by a hand on
+the stone's outline near a cut. Harness only.

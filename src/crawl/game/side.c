@@ -217,7 +217,7 @@ static void sd_cuts_build(void) {
     for (int k = 0; k < L->ncut; k++) SDCG[L->cut[k].y][L->cut[k].x] = (int16_t)(k + 1);
 }
 static const SdCut *sd_cut_at(int tx, int ty) {
-    if (!SD.L->ncut || tx < 0 || ty < 0 || tx >= SD.L->w || ty >= SD.L->h || !SDCG[ty][tx] || !sd_solid_ch(SD.L->t[ty][tx])) return NULL;
+    if (!SD.L->ncut || tx < 0 || ty < 0 || tx >= SD.L->w || ty >= SD.L->h || !SDCG[ty][tx] || !sd_solid_ch(SD.L->t[ty][tx]) || SD.L->t[ty][tx] == '*') return NULL;
     return &SD.L->cut[SDCG[ty][tx] - 1];
 }
 static float sd_cut_h(const SdCut *c, float u) { return clampf((float)c->l + (float)(c->r - c->l) * u / (float)SD_TILE, 0.0f, (float)SD_TILE); }
@@ -504,14 +504,31 @@ static void sd_place_at(int link);
 static void sd_place_harm(float dt) {
     if (SD.dying) return;
     float h = sd_box_h(), top = SD.y - h;
-    for (int ty = sd_floor_px(top); ty <= sd_floor_px(SD.y - 1.0f); ty++)   /* spikes: the lower part of their tile */
-        for (int tx = sd_floor_px(SD.x - SD_HW + 1.0f); tx <= sd_floor_px(SD.x + SD_HW - 1.0f); tx++)
-            if (sd_tile(tx, ty) == '^' && SD.y > (float)(ty * SD_TILE) + 7.0f) {
-                G.blame = (Blame){ BL_HAZARD, 0, 0 };
-                sd_hurt(SDT[TU_SPIKES] * (float)G.max_hp, EL_PHYS, SD.x - (float)SD.face);
-                if (!SD.dying) { SD.vy = -200.0f; SD.ground = 0; }
-                return;
+    for (int ty = sd_floor_px(top - 1.0f); ty <= sd_floor_px(SD.y); ty++)   /* spikes: the part of their tile they stand in (2l), and a
+                                                                      spiked block touched from any side */
+        for (int tx = sd_floor_px(SD.x - SD_HW - 1.0f); tx <= sd_floor_px(SD.x + SD_HW); tx++) {
+            int ch = sd_tile(tx, ty);
+            if (!sd_spiky(ch)) continue;
+            float x0 = (float)(tx * SD_TILE), y0 = (float)(ty * SD_TILE), x1 = x0 + SD_TILE, y1 = y0 + SD_TILE;
+            float bl = SD.x - SD_HW, br = SD.x + SD_HW, inx = br > x0 + 1.0f && bl < x1 - 1.0f, iny = SD.y > y0 + 0.5f && top < y1 - 0.5f;
+            float kx = 0.0f, ky = 0.0f;                            /* the throw: away from the points */
+            if (ch == '^') { if (!(inx && iny && SD.y > y0 + 7.0f)) continue; ky = -200.0f; }
+            else if (ch == 'v') { if (!(inx && iny && top < y0 + 9.0f)) continue; ky = 60.0f; }
+            else if (ch == '<') { if (!(iny && br > x0 + 7.0f && bl < x1)) continue; kx = -SDT[TU_KNOCK_X]; }
+            else if (ch == '>') { if (!(iny && bl < x0 + 9.0f && br > x0)) continue; kx = SDT[TU_KNOCK_X]; }
+            else {                                                 /* the block: its box and the caster's touching, a pixel apart */
+                if (!(br >= x0 - 0.6f && bl <= x1 + 0.6f && SD.y >= y0 - 0.6f && top <= y1 + 0.6f)) continue;
+                float cx = x0 + 8.0f, cy = y0 + 8.0f, mx = SD.x - cx, my = (SD.y - h * 0.5f) - cy;
+                if (fabsf(my) > fabsf(mx)) ky = my < 0.0f ? -200.0f : 60.0f; else kx = (mx < 0.0f ? -1.0f : 1.0f) * SDT[TU_KNOCK_X];
             }
+            G.blame = (Blame){ BL_HAZARD, 0, 0 };
+            sd_hurt(SDT[TU_SPIKES] * (float)G.max_hp, EL_PHYS, kx != 0.0f ? SD.x - kx : SD.x - (float)SD.face);
+            if (!SD.dying) {
+                if (ky != 0.0f) { SD.vy = ky; SD.ground = 0; }
+                if (kx != 0.0f) SD.vx = kx;
+            }
+            return;
+        }
     int in = sd_in_poison(SD.x, SD.y, top);
     SD.pois_k = in ? 1.0f : 0.0f;
     if (in) {

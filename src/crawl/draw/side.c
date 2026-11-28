@@ -691,6 +691,10 @@ static void sd_render(Frame *f) {
             case '%': t = !sd_solid_ch(sd_tile(tx, ty - 1)) ? ST_BRICK_TOP : ST_BRICK; break;
             case '=': t = ST_LEDGE; break;
             case '^': t = ST_SPIKES; break;
+            case 'v': t = ST_SPIKES_DN; break;                     /* (2l) */
+            case '<': t = ST_SPIKES_L; break;
+            case '>': t = ST_SPIKES_R; break;
+            case '*': t = ST_SPIKEBLOCK; break;
             case '~': t = sd_tile(tx, ty - 1) == '~' ? ST_WATER_DEEP : ST_WATER0 + ((int)(SD.t * 6.0f) + tx) % 4; break;
             case 'S': t = !sd_solid_ch(sd_tile(tx, ty - 1)) ? ST_SLATE_TOP : ST_SLATE; break;
             case 'W':                                              /* a cobweb: whole, burning, or gone */

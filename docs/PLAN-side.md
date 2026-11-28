@@ -403,6 +403,34 @@ and the dream walk them.
   scripted person. The editor in Chromium: the passage drawn, a one in four ramp laid by a drag, written as `CUT 4 12 0 4` to `12 16`.
   Not done: spiderlings and rats keep to tiles (a cut is stone to them); loose things and the kit's bodies the same.
 
+### 2l. Vermin on slopes, and spikes every way (session 13, 28 November 2026)
+
+The owner: "Teach the spiderlings and rats to follow slopes too. I would also like the ability to place spikes in all directions, along
+with a spiked tile that causes damage from all sides."
+
+- **Rats** run slopes as the dead walk them (`verm_rat`): the floor followed up and down, a slope steeper than 45 degrees a wall, a slope
+  falling away no edge, and they turn at any spikes.
+- **Spiderlings** near a cut (within a tile of one) keep a hand on the stone's outline, a pixel at a time (`vp_step`: round an outer
+  corner, on along a face, turn from an inner one; `verm_ling_pix`), drawn turned to the stone's way about them (`vp_face`, holding its
+  last turn on a 45 degree face); away from cuts they go back to their cells (`verm_to_tile`) and walk as before. They let go of a roof
+  over the caster as before, and land on a slope with their hand on it.
+- **Spikes every way**: `v` down from a roof (harm to a head rising into the tile's upper half), `<` pointing left out of a wall on their
+  right and `>` pointing right out of a wall on their left (harm to a box reaching the spiked half), each throwing the caster away from
+  its points; `*` a spiked block, solid stone, harm from whichever side it is touched, stood on or struck from below (a pixel apart),
+  thrown away from its middle. `^` is as it was. Each harms by `spikes` in TUNING. Their tiles are the floor's spikes turned, and the
+  block stone bevelled with two iron points a side (`spikes_turn`, `spike_block`; `build/sidemock`). A slope is not cut from the block.
+- **The dead** will not step into any spikes, nor walk against the block or under spikes hanging; **the dream** stands nowhere beside
+  or on the block or under hanging spikes, never leaps through a box holding spikes down or sideways, and leaps a spiked block a tile
+  high at its feet with room over it; a block two high is a wall to it.
+- **The World Editor**: *Spikes down*, *Spikes left*, *Spikes right* and *Spiked block* among the tiles, each with a line on how to lay it.
+- Tested, harness only: `tools/mapedit/fixtures/side_spikes.txt` (the slopes passage with spikes down under the floating roof, spikes out
+  of the left wall, a spiked block between the hills, rats on the one in two hill and three spiderlings). Rats ran the one in two and
+  one in four hills up and down; the spiderlings went down the 45 degree hill, along the floor, up the wall and over the roof, dropped on
+  the caster, and on over the hills and the block. A scripted person was hurt and thrown by the wall's spikes, the hanging spikes and the
+  block. The dream crossed it to the goal and touched no spikes (with the block two high it could not, and stopped). Where none of this
+  is, the dream's logs line for line the build before's: seed 1 1,500 s, passages 0, 1, 4 and 6 and the small-things passage with its
+  vermin. `make asan` clean on the dream in it and the scripted person.
+
 ## 3. Steps
 
 | Step | What | State |
@@ -696,3 +724,6 @@ Editor's testing options for PLAY: section 2j has it all. The World Editor repub
 Wine; CI alone will compile the Windows build (`app_take_control` is new in the shared core).
 
 **Session 12 (28 November 2026).** Slopes: section 2k. The World Editor republished (version 15). Not played by hand; nothing under Wine.
+
+**Session 13 (28 November 2026).** Rats and spiderlings on slopes; spikes down, left and right, and the spiked block: section 2l. The
+World Editor republished (version 16). Not played by hand; nothing under Wine.

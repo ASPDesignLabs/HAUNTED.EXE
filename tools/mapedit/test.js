@@ -322,6 +322,26 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
     });
     console.log(`side passages: slopes read back (${r.map ? r.map.cuts.length : 0} cut tiles); the grades' pieces; the reader's refusals`);
 }
+/* spikes every way (docs/PLAN-side.md, 2l): down, left, right and the spiked block read and written back with vermin on the slopes; no
+ * slope cut from the spiked block */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_spikes.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_spikes: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_spikes does not read back letter for letter');
+        const cs = SC.check(r.map).filter(c => c.sev === 'error'); if (cs.length) fail('side_spikes: ' + cs[0].msg);
+        const n = ch => r.map.grid.filter(c => c === ch).length;
+        if (n('v') !== 1 || n('>') !== 1 || n('*') !== 1 || r.map.things.filter(t => t.k === 'vermin').length !== 5) fail('side_spikes: the spikes or the vermin were not read');
+        const star = JSON.parse(JSON.stringify(r.map)), k = star.grid.indexOf('*');
+        star.cuts.push({ x: k % star.w, y: (k / star.w) | 0, l: 0, r: 16, ceil: false });
+        if (!SC.check(star).some(c => c.sev === 'error' && /no longer stone/.test(c.msg))) fail('a slope cut from the spiked block should be refused');
+    }
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#' : y === 7 ? '#v<>*' + ','.repeat(14) + '#' : '#' + ','.repeat(18) + '#').padEnd(20, '#')}"`).join('\n') + '\nDOOR 9 7 0\n';
+    const q = SC.parse(head, ids); if (q.error) fail('the four new letters should read: ' + q.error);
+    const q2 = SC.parse(head + 'CUT 4 7 0 16\n', ids); if (!q2.error || !/not stone/.test(q2.error)) fail('CUT on the spiked block should be refused: ' + (q2.error || 'it was read'));
+    console.log('side passages: spikes every way and the spiked block read back; no slope cut from the block');
+}
 /* run I's traps in a passage (docs/PLAN-side.md, 2e): the fixture read and written back; every emitter option; the censer's clearance;
  * the PREVIEW's run: wax settling, the bowl swinging, the haze kept to its reach */
 {

@@ -13,7 +13,11 @@ static struct {
     float still_t; int sw; uint8_t tried[SD_THINGS];   /* still: waiting with no way; sw: a lever it goes to throw */
 } SDD;
 
-static int sdd_hazard_floor(int tx, int ty) { int b = sd_tile(tx, ty + 1); return b == '^' || b == '~'; }
+static int sdd_hazard_floor(int tx, int ty) {                     /* spikes under it or about it, any way (2l), or poison */
+    int b = sd_tile(tx, ty + 1);
+    return b == '^' || b == '~' || b == '*' || sd_tile(tx - 1, ty) == '*' || sd_tile(tx + 1, ty) == '*' || sd_tile(tx, ty - 1) == '*'
+        || sd_tile(tx, ty - 1) == 'v' || sd_tile(tx - 1, ty) == '>' || sd_tile(tx + 1, ty) == '<';
+}
 static int sdd_plat_under(int tx, int ty) {                        /* a platform's top is this tile's floor, now */
     const SdLevel *L = SD.L;
     for (int i = 0; i < L->nth; i++) {
@@ -60,7 +64,7 @@ static int sdd_slope_link(int ax, int ay, int bx, int by) {
 }
 static int sdd_room(int tx, int ty) {                              /* 2 room to stand, 1 to creep, 0 none */
     if (SD.L->ncut && sdd_cut_walk(tx, ty)) return 2;
-    if (sd_solid(tx, ty) || sd_tile(tx, ty) == '~' || sd_tile(tx, ty) == '^') return 0;
+    if (sd_solid(tx, ty) || sd_tile(tx, ty) == '~' || sd_spiky(sd_tile(tx, ty))) return 0;
     return SD_HT <= (float)SD_TILE || !sd_solid(tx, ty - 1) ? 2 : 1;   /* a tile's height is room to stand, since the figure was halved */
 }
 static int sdd_trap_at(int tx, int ty) {                          /* a trap warning or harming over this tile now */
@@ -81,7 +85,10 @@ static int sdd_stand(int tx, int ty) {
     if (sd_solid(tx, ty + 1) || b == '=' || sdd_plat_under(tx, ty)) return !sdd_hazard_floor(tx, ty) && !sdd_trap_at(tx, ty);
     return 0;
 }
-static int sdd_air(int tx, int ty) { return tx >= 0 && tx < SD.L->w && !sd_solid(tx, ty); }
+static int sdd_air(int tx, int ty) {                              /* room to pass through: not stone, nor spikes pointing down or sideways (2l) */
+    int c = sd_tile(tx, ty);
+    return tx >= 0 && tx < SD.L->w && !sd_solid(tx, ty) && c != 'v' && c != '<' && c != '>';
+}
 static int sdd_clear_col(int tx, int y0, int y1) { for (int y = y0; y <= y1; y++) if (!sdd_air(tx, y)) return 0; return 1; }
 /* how far across a running jump carries it, in whole tiles, landing up tiles higher; -1 out of its reach. By the passage's own run,
  * jump and pulls down, with a margin (12 pixels across, 4 up); never more than the first version's three up, four across, five over */
@@ -96,6 +103,9 @@ static int sdd_across(int up) {
 static int sdd_link(int ax, int ay, int bx, int by) {
     int dx = bx - ax, dy = by - ay, adx = abs(dx), s = dx > 0 ? 1 : dx < 0 ? -1 : 0;
     if (sdd_slope_link(ax, ay, bx, by)) return 1;                  /* along a slope (2k) */
+    if (dy < 0 || adx > 1)                                         /* spikes down or sideways anywhere in a leap's box: not that way (2l) */
+        for (int y = imin(ay, by) - 1; y <= imax(ay, by); y++)
+            for (int x = imin(ax, bx); x <= imax(ax, bx); x++) { int c = sd_tile(x, y); if (c == 'v' || c == '<' || c == '>') return 0; }
     if (adx == 1 && dy == 0) return sdd_room(ax, ay) && sdd_room(bx, by);   /* a step, creeping if it must */
     if (sdd_room(ax, ay) < 2) return 0;                             /* every other move stands up */
     if (dy < 0) {                                                  /* up: three at most, across four (less, by the passage's tuning) */
@@ -106,7 +116,8 @@ static int sdd_link(int ax, int ay, int bx, int by) {
     }
     if (dy == 0) {                                                 /* over a gap: five at most */
         if (adx < 2 || adx > sdd_across(0)) return 0;
-        for (int x = ax + s; x != bx; x += s) if (!sdd_clear_col(x, ay - 2, ay)) return 0;
+        for (int x = ax + s; x != bx; x += s)                      /* (a spiked block at the feet's height is leapt, room over it: 2l) */
+            if (!sdd_clear_col(x, ay - 2, ay) && !(sd_tile(x, ay) == '*' && sdd_clear_col(x, ay - 3, ay - 1))) return 0;
         return 1;
     }
     if (adx > 4 + dy / 2 || dy > 10) return 0;                     /* down */

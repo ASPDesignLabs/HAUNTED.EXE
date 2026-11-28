@@ -250,7 +250,7 @@ static int sd_floor_at(float x, float y, int ledges) {             /* stone, or 
 }
 static int sd_bad_at(const SdMob *m, float x, float y) {           /* what a walker won't step into: spikes, poison (the drowned wade it) */
     int c = sd_floor_px(x), r = sd_floor_px(y - 1.0f), below = sd_floor_px(y + 0.5f);
-    if (sd_tile(c, below) == '^' || sd_tile(c, r) == '^') return 1;
+    if (sd_spiky(sd_tile(c, below)) || sd_spiky(sd_tile(c, r)) || sd_tile(c + (x > m->x ? 1 : -1), r) == '*' || sd_tile(c, r - 1) == 'v') return 1;   /* spikes, any way (2l) */
     if (m->kind == MOB_DROWNED) return 0;
     return sd_tile(c, r) == '~' || sd_tile(c, below) == '~';
 }
@@ -403,7 +403,7 @@ static void sd_mob_walker(SdMob *m, int i, float dt, float sp, int knows, int se
                                                                       after you, if not far; the quick jump a gap */
             int c = sd_floor_px(lead), r = sd_floor_px(m->y + 0.5f), drop = 0;
             while (drop < 5 && !sd_solid(c, r + drop) && sd_tile(c, r + drop) != '=') drop++;
-            int pit_bad = drop >= 5 || sd_tile(c, r + drop) == '^' || (m->kind != MOB_DROWNED && sd_tile(c, r + drop) == '~');
+            int pit_bad = drop >= 5 || sd_spiky(sd_tile(c, r + drop)) || (m->kind != MOB_DROWNED && sd_tile(c, r + drop) == '~');
             int land = 0;
             for (int k = 2; k <= 3 && !land; k++) land = sd_floor_at(m->x + (float)(want * k * SD_TILE), m->y, 1) && !sd_bad_at(m, m->x + (float)(want * k * SD_TILE), m->y);
             if (knows && m->ly > m->y + 8.0f && !pit_bad) { }    /* over the edge, after you */

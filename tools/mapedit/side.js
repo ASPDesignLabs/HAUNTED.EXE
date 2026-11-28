@@ -4,9 +4,11 @@
 (function (root) {
 'use strict';
 const LIM = { minW: 20, maxW: 256, minH: 10, maxH: 64, things: 160, platW: 8, links: 16, evThings: 256 };
-const TILES = '#%,.=^~SW';                        /* F is a falling block: a thing, laid with the dark behind it. S and W: the kit's (27 November) */
-const SOLID = new Set(['#', '%', 'S']);
-const TILE_NAMES = { '#': 'Stone', '%': 'Brick', ',': 'Back wall', '.': 'The dark', '=': 'Ledge', '^': 'Spikes', '~': 'Standing poison', S: 'Wet slate', W: 'Cobweb' };
+const TILES = '#%,.=^~SWv<>*';                        /* F is a falling block: a thing, laid with the dark behind it. S and W: the kit's (27 November) */
+const SOLID = new Set(['#', '%', 'S', '*']);
+const CUTTABLE = new Set(['#', '%', 'S']);                   /* what a slope is cut from (2k): not the spiked block */
+const TILE_NAMES = { '#': 'Stone', '%': 'Brick', ',': 'Back wall', '.': 'The dark', '=': 'Ledge', '^': 'Spikes', '~': 'Standing poison', S: 'Wet slate', W: 'Cobweb',
+  v: 'Spikes down', '<': 'Spikes left', '>': 'Spikes right', '*': 'Spiked block' };   /* spikes every way, and the block (2l) */
 const KINDS = ['door', 'plat', 'fall', 'flow', 'mob', 'gold', 'key', 'life', 'switch', 'torch', 'gate', 'plate', 'zone', 'current', 'haz', 'ledge', 'power',
                'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt', 'vermin'];
 const OPS = { door: 'DOOR', plat: 'PLAT', fall: 'FALL', flow: 'FLOW', mob: 'MOB', gold: 'GOLD', key: 'KEY', life: 'LIFE', switch: 'SWITCH', torch: 'TORCH',
@@ -170,7 +172,7 @@ function exportText(m) {
         for (let x = 0; x < m.w; x++) r += falls.has(x + ',' + y) ? 'F' : m.grid[y * m.w + x];
         out.push(`ROW "${r}"`);
     }
-    (m.cuts || []).forEach(c => { if (SOLID.has(m.grid[c.y * m.w + c.x])) out.push(`CUT ${c.x} ${c.y} ${c.l} ${c.r}${c.ceil ? ' CEIL' : ''}`); });
+    (m.cuts || []).forEach(c => { if (CUTTABLE.has(m.grid[c.y * m.w + c.x])) out.push(`CUT ${c.x} ${c.y} ${c.l} ${c.r}${c.ceil ? ' CEIL' : ''}`); });
     m.things.forEach(t => { if (!(defaultFall(t) && falls.has(t.x + ',' + t.y))) out.push(line(t)); });
     (m.trigs || []).forEach(g => out.push(trigLine(g)));
     Object.keys(m.tune || {}).forEach(k => out.push(`TUNE ${k} ${+(+m.tune[k]).toFixed(4)}`));
@@ -220,7 +222,7 @@ function parse(text, kindIds, tuneNames) {
             if (rows >= m.h) return bad(`more ROWs than SIZE gives (${m.h})`);
             for (let x = 0; x < m.w; x++) {
                 let c = r[x];
-                if (!'#%,.=^~FSW'.includes(c)) return bad('a letter the game has no tile for: ' + c);
+                if (!'#%,.=^~FSWv<>*'.includes(c)) return bad('a letter the game has no tile for: ' + c);
                 if (c === 'F') { if (m.things.length >= LIM.things) return bad(`more than ${LIM.things} things`); add(m, { k: 'fall', x, y: rows, delay: FALL_DELAY, back: FALL_BACK }); c = '.'; }
                 m.grid[rows * m.w + x] = c;
             }
@@ -237,7 +239,7 @@ function parse(text, kindIds, tuneNames) {
         }
         if (op === 'CUT') {                                     /* a slope (2k) */
             if (!(iv[1] >= 0 && iv[2] >= 0 && iv[1] < m.w && iv[2] < m.h) || w.length < 5) return bad('CUT wants a tile in the map and its two heights');
-            if (!SOLID.has(m.grid[iv[2] * m.w + iv[1]])) return bad('CUT on a tile that is not stone, brick or slate');
+            if (!CUTTABLE.has(m.grid[iv[2] * m.w + iv[1]])) return bad('CUT on a tile that is not stone, brick or slate');
             const l = iv[3], r = iv[4];
             if (!(l >= -48 && l <= 64 && r >= -48 && r <= 64) || l === r || (l <= 0 && r <= 0) || (l >= 16 && r >= 16)) return bad("a cut's heights are -48 to 64, not equal, and leave something of the tile both cut and standing");
             m.cuts = m.cuts || [];
@@ -501,7 +503,7 @@ function check(m) {
         (g.acts || []).forEach(a => { if (a.crypt == null && (!tags[a.tag] || !TARGETS.includes(tags[a.tag].k))) out.push({ sev: 'error', msg: `Trigger ${i + 1}: ${a.tag || 'nothing'} is nothing a trigger moves (a gate, water, a flow, a platform, a trap, a ledge, a falling block, or one of the kit's).`, at: null, trig: i }); });
         if (g.mode === 'TIMED' && !(g.secs > 0)) out.push({ sev: 'error', msg: `Trigger ${i + 1}: TIMED wants its seconds.`, at: null, trig: i });
     });
-    (m.cuts || []).forEach(c => { if (!SOLID.has(at(m, c.x, c.y))) out.push({ sev: 'error', msg: 'A slope cut on a tile that is no longer stone, brick or slate: paint the stone back, or uncut it.', at: [c.x, c.y], id: null }); });
+    (m.cuts || []).forEach(c => { if (!CUTTABLE.has(at(m, c.x, c.y))) out.push({ sev: 'error', msg: 'A slope cut on a tile that is no longer stone, brick or slate: paint the stone back, or uncut it.', at: [c.x, c.y], id: null }); });
     if ((m.cuts || []).length > 1024) err(`${m.cuts.length} cut tiles: the game holds 1024.`);
     const cpc = m.things.reduce((a, t) => a + (t.k === 'mob' && t.kind === 'MOB_CRAB' ? (t.cells || []).length : 0), 0);
     if (cpc > CPC_MAX) err(`The coin crabs' ways hold ${cpc} tiles: the game holds ${CPC_MAX}.`);
@@ -683,7 +685,7 @@ function fxSim(m, t, seed) {
     return S;
 }
 
-const API = { GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
+const API = { CUTTABLE, GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
               blank, add, newTag, at, resize, exportText, exportC, parse, check, label, FX_KINDS, FX_CELLS, FX_EMITS, FX_DEF, FX_SAYS, censerGeom, censerAt, censerCheck, fxSim };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SideCore = API;
 })(typeof window !== 'undefined' ? window : globalThis);
