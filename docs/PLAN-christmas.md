@@ -114,6 +114,20 @@ passage made for the test (the built-in passages have none).
 **Part 1 is built**, harness only: nobody has played it, nothing ran under Wine, and the Windows and browser builds have not been
 compiled from this branch (CI builds main only).
 
+**Part 2 (built, harness only; tested lightly at the owner's word).** The trees: `crawl_xmas_tree` in `src/art/parts/christmas.c`
+(the mock-up's code moved whole; `tools/treemock.c` draws the approved sheet from it, the same to the pixel), as crawl sprites
+`SP_XTREE` (two kinds, two frames) and the passages' 32 by 40 (`side_tree`). In the crypt (`game/christmas.c`): `xmas_tree` makes a
+cell a pillar, stands the tree's picture in it and lights it, all on no dice; the World Editor lays them by hand as two light
+styles, `DL_XTREE_OSSUARY` and `DL_XTREE_YEW` (core.js's LIGHT_STYLES; drawn.c lays them only while Christmas is on), and the
+generator lays its own last of all on a level (`xmas_trees`, after the small life), two a level less those laid by hand, on cells
+open all round, chosen by a hash of the run and the level; none in the shop, a pocket or a boss's level. In a side passage two new
+lines (side_text.c, the World Editor's side.js and side_ui.js): `SNOW x y w h FALL|SKY`, drawn in any month, behind all that
+stands (`sd_snow`: the approved flakes at three depths, the sky through the broken wall, full bright); and `TREE x y OSSUARY|YEW`,
+dressing only, drawn and lit while Christmas is on. Tested: the dream's log with the switch off the build before's on seeds 3 and
+11; with it on, the trees laid two a level; frames (`media/sheets/christmas/game_trees_snow.png`); the sanitizers over a dream and a
+passage made for the test; the editor's test (`node tools/mapedit/test.js`). The balance not weighed on eight seeds
+(docs/KNOWN-ISSUES.md has the two seeds run). Nothing played by hand; the Windows and browser builds not compiled from this branch.
+
 ## The snow (step 2, a sheet)
 
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
@@ -187,3 +201,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the presents in the game, harness only. Next: the snowed tops and ledges.
 - 28 November 2026: the snowed tops and ledges in the game, harness only. Next: the hats.
 - 28 November 2026: the hats in the game, harness only; part 1 of step 3 done. Next: part 2, the falling-snow layers and the trees.
+- 28 November 2026: part 2 built (the trees in the crypt and the passages, both snow layers, the World Editor's side), tested lightly at
+  the owner's word. Step 3 done. Left: the owner's hand on it, the balance weighed properly if wanted, a release.

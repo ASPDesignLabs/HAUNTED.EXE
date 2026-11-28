@@ -134,6 +134,7 @@
 #include "game/life.c"
 
 /* start_level: a level begun; the debug build's gear and gifts */
+#include "game/christmas.c"                                  /* Christmas: the trees in the crypt (docs/PLAN-christmas.md) */
 #include "game/start_level.c"
 
 /* Pockets: the caster carried across, gen_pocket, the way in and back; crawl_enter; collect (what picking a thing up does) */

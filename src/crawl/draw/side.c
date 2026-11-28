@@ -368,6 +368,47 @@ static void sd_draw_power(Frame *f, int kind, int cx, int cy, float k) {
     for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++)
         if (ICON[kind][r][c] == '#') sd_px(f, cx - 4 + c, cy - 4 + r, (uint8_t)(RAMP[kind] + 13 + ((r + c) & 1) * 2), 31);
 }
+/* Christmas's snow (docs/PLAN-christmas.md; the owner's approved sheet, media/sheets/christmas/snow_draft1.png): flakes falling at three
+ * depths, drawn each frame, not baked, each column looping every 96 pixels; and a box of the back wall broken away, raggedly, onto a
+ * night sky (full bright: no torch darkens it) with a few stars. A passage's SNOW lines, in any month. */
+static void sd_snow(Frame *f, const SdThing *t, int camx, int camy) {
+    static const struct { float speed, sway; int count, big; } DEP[3] = { { 9.0f, 0.6f, 10, 0 }, { 16.0f, 1.2f, 6, 0 }, { 26.0f, 2.2f, 3, 1 } };
+    static const int BAYER4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+    int sky = t->a == 1, X0 = t->x * SD_TILE, Y0 = t->y * SD_TILE, X1 = X0 + t->w * SD_TILE - 1, Y1 = Y0 + t->h * SD_TILE - 1;
+    if (X1 - camx < 0 || Y1 - camy < 0 || X0 - camx >= W || Y0 - camy >= SD_VIEW_H) return;
+    if (sky)
+        for (int wy = imax(Y0, camy); wy <= imin(Y1, camy + SD_VIEW_H - 1); wy++)
+            for (int wx = imax(X0, camx); wx <= imin(X1, camx + W - 1); wx++) {
+                int edge = imin(imin(wx - X0, X1 - wx), imin(wy - Y0, Y1 - wy));
+                int teeth = 1 + (int)(hash2(wx / 3, wy / 3) % 4u);
+                if (edge < teeth - 1) continue;
+                if (edge == teeth - 1) { sd_px(f, wx - camx, wy - camy, (uint8_t)(R_STONE + 3), 14); continue; }   /* the broken edge, in shadow */
+                float g = (float)(wy - Y0) / (float)(Y1 - Y0 + 1);
+                int b = BAYER4[wy & 3][wx & 3];
+                uint8_t c = b < (int)(g * 9.0f) ? (uint8_t)R_GLOW : b < 4 + (int)(g * 8.0f) ? (uint8_t)(R_STONE + 1) : (uint8_t)(R_CEIL + 1);
+                if (hash2(wx, wy * 7 + 77) % 97u == 0) c = (uint8_t)(R_GLOW + 11);   /* a star */
+                f->pix[(wy - camy) * W + (wx - camx)] = c;
+            }
+    for (int d = 0; d < 3; d++)
+        for (int cx = X0 / STS - 1; cx <= X1 / STS + 1; cx++)
+            for (int k = 0; k < DEP[d].count; k++) {
+                uint32_t h = hash2(cx * 3 + d, k * 31 + 7);
+                float fx = (float)(cx * STS + (int)(h % STS)), ph = (float)((h >> 8) % 1000) / 1000.0f, period = 96.0f;
+                float fy = fmodf(ph * period + SD.t * DEP[d].speed, period);
+                for (int rep = (int)floorf(((float)Y0 - fy) / period) - 1; rep <= (int)ceilf(((float)Y1 - fy) / period) + 1; rep++) {
+                    float y = fy + (float)rep * period, x = fx + DEP[d].sway * sinf(y * 0.09f + (float)(h % 7) + SD.t * 1.3f);
+                    int ix = (int)lroundf(x), iy = (int)lroundf(y);
+                    for (int p = 0; p < (DEP[d].big ? 5 : 1); p++) {
+                        int px = ix + (p == 1) - (p == 2), py = iy + (p == 3) - (p == 4);
+                        int e = imin(imin(px - X0, X1 - px), imin(py - Y0, Y1 - py));
+                        if (e < (sky ? 4 : 0)) continue;
+                        uint8_t c = sky ? (d == 0 ? (uint8_t)(R_GLOW + 9) : p == 0 ? (uint8_t)C_WHITE : (uint8_t)(R_GLOW + 12))
+                                        : (uint8_t)(R_GHOST + (d == 0 ? 12 : p == 0 ? 15 : 13));
+                        sd_px(f, px - camx, py - camy, c, d == 0 ? 20 : 26);
+                    }
+                }
+            }
+}
 static void sd_render(Frame *f) {
     const SdLevel *L = SD.L;
     int camx = (int)floorf(SD.camx), camy = (int)floorf(SD.camy);
@@ -380,6 +421,7 @@ static void sd_render(Frame *f) {
         if (t->kind == SDT_TORCH) sd_light(x, y - 4.0f, 96.0f, 9.0f * flick);
         else if (t->kind == SDT_DOOR) sd_light(x, y, 54.0f, (t->flags & SDF_GOAL) ? 8.0f : 5.0f);
         else if (t->kind == SDT_LIFE && !SD.taken[i]) sd_light(x, y, 30.0f, 4.0f);
+        else if (t->kind == SDT_TREE && crawl_xmas) sd_light(x, y - 12.0f, 84.0f, 7.0f * flick);   /* Christmas: a tree's candles */
     }
     sd_light(SD.x, SD.y - 14.0f, 64.0f, 4.0f);
     for (int i = 0; i < SD_SHOTS; i++)                             /* spells, and the dead's fire, light their way */
@@ -404,6 +446,7 @@ static void sd_render(Frame *f) {
             int b = sd_back_tile(tx, ty);
             if (b >= 0) sd_draw_tile(f, side_tile[b], tx * SD_TILE - camx, ty * SD_TILE - camy, 8, 0.7f, 0);
         }
+    for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_SNOW) sd_snow(f, &L->th[i], camx, camy);   /* Christmas's snow: behind all that stands */
     /* what stands on the back wall: doorways, torches, levers */
     for (int i = 0; i < L->nth; i++) {
         const SdThing *t = &L->th[i];
@@ -420,6 +463,16 @@ static void sd_render(Frame *f) {
             sd_draw_tile(f, crawl_xmas ? side_wreath[XMAS_KIND(t->x, t->y)][fr] : side_tile[ST_TORCH0 + fr], sx, sy, 24, 0.0f, 0);   /* Christmas: a wreath */
             break;
         }
+        case SDT_TREE:                                             /* Christmas: a tree, its foot on the tile's foot; dressing only */
+            if (crawl_xmas) {
+                const uint8_t *tr = side_tree[t->a][((int)(SD.t * 3.0f) + i) & 1];
+                int ox = sx + 8 - SDTREE_W / 2, oy = sy + SD_TILE - SDTREE_H;
+                for (int y = 0; y < SDTREE_H; y++) for (int x = 0; x < SDTREE_W; x++) {
+                    uint8_t c = tr[y * SDTREE_W + x];
+                    if (c != C_CLEAR) sd_px(f, ox + x, oy + y, c, sd_lit(SD.camx + (float)(ox + x), SD.camy + (float)(oy + y), 16, 1.0f));
+                }
+            }
+            break;
         case SDT_SWITCH:
             sd_draw_tile(f, side_tile[SD.thrown[i] ? ST_SWITCH1 : ST_SWITCH0], sx, sy, 18, 1.0f, 0);
             if (t->f[0] > 0.0f) {                                  /* a timed one: its dial, a ring of marks going out as it runs */

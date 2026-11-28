@@ -528,3 +528,398 @@ void crawl_xmas_hat(uint8_t *b, int W, int H, float cx, float by, float w, float
     xh_hat(b, W, H, cx, by, w, h, flop, keep);
     xh_g_bounce = xh_g_lift = 0;
 }
+
+
+/* ---- the Christmas trees (the owner's approved sheet, media/sheets/christmas/trees_draft3.png; tools/treemock.c draws it from here):
+ * four drawn, the first pair the sheets before it; the game's are the third and fourth, the Ossuary Fir and the Mourning Yew, as
+ * crawl sprites (SP_XTREE) and as the side passages' 32 by 40 (side_tree). Candlelit, two frames of flicker ---- */
+/* ---- a tree's canvas: row-major, C_CLEAR clear; drawn in the design's 64-pixel space and mapped to the buffer ---- */
+static uint8_t *xt_tb;
+static int xt_tw, xt_th;
+static float xt_tsc;                                              /* buffer pixels per design pixel */
+static int8_t xt_tier_of[TS * TS];                                /* which bough each pixel is, for the frost */
+static void xt_tpx(int x, int y, uint8_t c) { if ((unsigned)x < (unsigned)xt_tw && (unsigned)y < (unsigned)xt_th) xt_tb[y * xt_tw + x] = c; }
+static uint8_t xt_tget(int x, int y) { return (unsigned)x < (unsigned)xt_tw && (unsigned)y < (unsigned)xt_th ? xt_tb[y * xt_tw + x] : C_CLEAR; }
+static float xt_dX(int px) { return 32.0f + (px + 0.5f - xt_tw * 0.5f) / xt_tsc; }   /* a buffer pixel's place in the design */
+static float xt_dY(int py) { return 64.0f - (xt_th - py - 0.5f) / xt_tsc; }
+static int xt_bX(float X) { return (int)floorf(xt_tw * 0.5f + (X - 32.0f) * xt_tsc); }   /* and back */
+static int xt_bY(float Y) { return (int)floorf(xt_th - (64.0f - Y) * xt_tsc); }
+static uint32_t xt_hs(int x, int y, uint32_t s) { uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+static float xt_hf(int x, int y, uint32_t s) { return (xt_hs(x, y, s) & 0xFFFF) / 65535.0f; }
+static uint8_t xt_shd(int ramp, float v) {
+    if (ramp == R_GOLD) { int i = (int)(v * (NGOLD - 1) + 0.5f); return (uint8_t)(R_GOLD + (i < 0 ? 0 : i > NGOLD - 1 ? NGOLD - 1 : i)); }
+    int i = (int)(v * 15.0f + 0.5f); return (uint8_t)(ramp + (i < 0 ? 0 : i > 15 ? 15 : i));
+}
+static void xt_outline(uint8_t c) {                               /* a dark rim round what is drawn, as the crypt's sprites have */
+    uint8_t *cp = malloc((size_t)xt_tw * xt_th); memcpy(cp, xt_tb, (size_t)xt_tw * xt_th);
+    for (int y = 0; y < xt_th; y++) for (int x = 0; x < xt_tw; x++) {
+        if (cp[y * xt_tw + x] != C_CLEAR) continue;
+        int n = 0;
+        for (int k = 0; k < 4; k++) { int xx = x + (k == 0) - (k == 1), yy = y + (k == 2) - (k == 3); if ((unsigned)xx < (unsigned)xt_tw && (unsigned)yy < (unsigned)xt_th && cp[yy * xt_tw + xx] != C_CLEAR && !IS_FULLBRIGHT(cp[yy * xt_tw + xx])) n++; }
+        if (n) xt_tb[y * xt_tw + x] = c;
+    }
+    free(cp);
+}
+
+/* A bough: a drooping skirt of xt_needles from Y0 to Y1, its half-width growing from w0 to w1, its hem ragged. */
+typedef struct { float y0, y1, w0, w1; } xt_Tier;
+static float xt_g_jag, xt_g_dark = 1.0f;                            /* the second pair's boughs: hems cut in points, xt_needles darker */
+static float xt_vn1(float x, uint32_t s) { int i = (int)floorf(x); float f = x - i; f = f * f * (3 - 2 * f); return xt_hf(i, 7, s) + (xt_hf(i + 1, 7, s) - xt_hf(i, 7, s)) * f; }
+static float xt_vn2(float x, float y, uint32_t s) {
+    int i = (int)floorf(x), j = (int)floorf(y); float fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    float a = xt_hf(i, j, s), b = xt_hf(i + 1, j, s), c = xt_hf(i, j + 1, s), d = xt_hf(i + 1, j + 1, s);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+static float xt_leader(float Y, uint32_t seed) { return 32.0f + (xt_g_jag > 0 ? 0.8f * sinf(Y * 0.11f + seed * 0.3f) : 0); }   /* the trunk's lean */
+static int xt_in_tier_organic(const xt_Tier *t, float X, float Y, uint32_t seed, float *u, float *edge) {   /* the third try: no straight line */
+    if (Y < t->y0 - 1.0f || Y > t->y1 + 4.5f) return 0;
+    float cx = xt_leader(Y, seed), dx = X - cx, adx = fabsf(dx);
+    int side = dx > 0;
+    float f = (Y - t->y0) / (t->y1 - t->y0); if (f > 1) f = 1; if (f < 0) f = 0;
+    float hw = t->w0 + (t->w1 - t->w0) * powf(f, 1.7f);
+    hw *= 0.80f + 0.40f * xt_vn1(Y * 0.55f + side * 17.3f, seed + side * 5);          /* each side ragged on its own */
+    float top = t->y0 + 1.6f * xt_vn1(X * 0.6f, seed + 21) - 0.8f;                     /* a crown of xt_needles, not a point */
+    if (Y < top || adx > hw + 1.5f) return 0;
+    float lobe = xt_vn1(X * 0.45f, seed + 40), uu = fminf(1.0f, adx / (t->w1 + 0.01f));
+    float hem = t->y1 - 0.2f + 3.2f * lobe * lobe * (0.35f + 0.65f * uu) + (uu > 0.75f ? 2.6f * (uu - 0.75f) / 0.25f : 0);   /* clumps, the tips drooping */
+    if (Y > hem) return 0;
+    float wide = hw + (Y > t->y1 - 2.0f ? 1.5f * xt_vn1(Y * 1.3f + side * 9, seed + 60) : 0);   /* branch ends poking out at the hem */
+    if (adx > wide) return 0;
+    *u = adx / (wide + 0.01f); *edge = hem - Y;
+    return 1;
+}
+static int xt_in_tier(const xt_Tier *t, float X, float Y, int px, uint32_t seed, float *u, float *edge) {
+    if (xt_g_jag > 0) return xt_in_tier_organic(t, X, Y, seed, u, edge);
+    if (Y < t->y0 || Y > t->y1 + 2.5f) return 0;
+    float f = (Y - t->y0) / (t->y1 - t->y0); if (f > 1) f = 1;
+    float hw = t->w0 + (t->w1 - t->w0) * powf(f, xt_g_jag > 0 ? 1.9f : 0.85f);   /* the second pair's skirts flare at the hem */
+    float dx = fabsf(X - 32.0f);
+    if (dx > hw) return 0;
+    float hem = t->y1 + 0.6f + 1.9f * (0.5f + 0.5f * sinf(X * 1.7f + seed)) * (0.4f + 0.6f * dx / (hw + 0.01f)) + (xt_hf(px, 0, seed) - 0.5f) * 1.2f;
+    if (xt_g_jag > 0) { float ph = X * 0.55f + seed * 0.37f, tri = fabsf(ph - floorf(ph) - 0.5f) * 2.0f; hem += xt_g_jag * (1.0f - tri) * (0.3f + 0.7f * dx / (hw + 0.01f)); }
+    if (Y > hem) return 0;
+    *u = dx / (hw + 0.01f); *edge = hem - Y;
+    return 1;
+}
+
+static void xt_needles(const xt_Tier *T, int n, uint32_t seed, int deep, float frost) {
+    memset(xt_tier_of, -1, sizeof xt_tier_of);
+    for (int py = 0; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {
+        float X = xt_dX(px), Y = xt_dY(py), u = 0, edge = 0;
+        int k = -1;
+        for (int i = 0; i < n; i++) if (xt_in_tier(&T[i], X, Y, px, seed + i, &u, &edge)) k = i;   /* the lower tier lies over */
+        if (k < 0) continue;
+        if (xt_g_jag > 0 && u > 0.62f && xt_vn2(X * 0.55f, Y * 0.55f, seed + 90) < 0.16f + 0.25f * (u - 0.62f)) continue;   /* gaps the wall shows through */
+        xt_tier_of[py * xt_tw + px] = (int8_t)k;
+        const xt_Tier *t = &T[k];
+        float f = (Y - t->y0) / (t->y1 - t->y0 + 0.01f);
+        float side = (X < 32.0f ? 0.12f : -0.08f);                                    /* lit a little from the left */
+        float v = 0.20f + 0.26f * (1.0f - u * u) + side * u + 0.10f * (1.0f - f);
+        if (edge < 1.6f) v -= xt_g_jag > 0 ? 0.20f : 0.12f;                                                  /* the hem in its own shade */
+        if (Y < t->y0 + 2.2f && k > 0) v -= 0.10f;                                    /* tucked under the bough above */
+        float nz = xt_hf(px, py, seed * 7 + 3);
+        if (nz > 0.78f) v += 0.10f; else if (nz < 0.20f) v -= 0.09f;                  /* xt_needles */
+        if (((px + py * 2 + (int)(seed)) % 5) == 0 && nz > 0.5f) v += 0.06f;          /* their grain, down and out */
+        if (xt_g_jag > 0) {                                                               /* xt_needles in clumps, sprays lit on top */
+            float cl = xt_vn2(X * 0.42f, Y * 0.42f, seed + 7);
+            v += 0.22f * (cl - 0.5f);
+            if (xt_vn2(X * 0.42f, (Y - 1.2f) * 0.42f, seed + 7) < cl - 0.06f) v += 0.07f;
+            if (u < 0.25f && xt_hf(px, py, seed + 5) < 0.25f) v -= 0.1f;                  /* the dark at the heart of it */
+        }
+        uint8_t c = xt_shd(R_MOSS, v * (deep ? 0.78f : 1.0f) * xt_g_dark);
+        xt_tpx(px, py, c);
+    }
+    if (frost <= 0) {                                                  /* no frost: the boughs' shoulders catch the light instead */
+        if (xt_g_jag <= 0) return;
+        for (int py = 1; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {
+            int k = xt_tier_of[py * xt_tw + px];
+            if (k >= 0 && xt_tier_of[(py - 1) * xt_tw + px] != k && xt_tb[py * xt_tw + px] >= R_MOSS && xt_tb[py * xt_tw + px] < R_MOSS + 13) xt_tb[py * xt_tw + px] += 3;
+        }
+        return;
+    }
+    for (int py = 1; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {  /* rime on the boughs' shoulders: where the one above leaves off */
+        int k = xt_tier_of[py * xt_tw + px];
+        if (k < 0) continue;
+        int a1 = xt_tier_of[(py - 1) * xt_tw + px], a2 = py > 1 ? xt_tier_of[(py - 2) * xt_tw + px] : -1;
+        float r = xt_hf(px, py, seed + 99);
+        if (a1 != k && r < frost * 1.2f) xt_tpx(px, py, xt_shd(r < frost * 0.5f ? R_GHOST : R_STONE, r < frost * 0.5f ? 0.50f + r * 0.4f : 0.62f));
+        else if (a1 == k && a2 != k && r < frost * 0.35f) xt_tpx(px, py, xt_shd(R_STONE, 0.48f));
+    }
+}
+
+/* the small things, in buffer pixels, the same size at any scale */
+static void xt_candle(float X, float Y, int frame, uint8_t wax, int hgt) {  /* standing on (X, Y): wax, a wick, the flame */
+    int x = xt_bX(X), y = xt_bY(Y);
+    if (xt_tsc < 0.9f && hgt > 2) hgt = 2;
+    for (int i = 0; i < hgt; i++) xt_tpx(x, y - i, i == hgt - 1 ? wax : (uint8_t)(wax - 2 - (i == 0)));
+    int sway = (int)(xt_hs(x, y, (uint32_t)frame) % 3) - 1;
+    int tall = 1 + (int)(xt_hs(x, y, (uint32_t)frame + 11) & 1);
+    xt_tpx(x, y - hgt, R_FLAME + 15);                                         /* the heart of it, white */
+    xt_tpx(x + (tall == 2 ? sway : 0), y - hgt - 1, R_FLAME + 11);
+    if (tall == 2) xt_tpx(x + sway, y - hgt - 2, R_FLAME + 6);
+}
+static void xt_clip(float X, float Y) { xt_tpx(xt_bX(X), xt_bY(Y) + 1, R_IRON + 5); xt_tpx(xt_bX(X) - 1, xt_bY(Y) + 1, R_IRON + 3); }
+static void xt_bauble(float X, float Y, int ramp, int big) {
+    int x = xt_bX(X), y = xt_bY(Y);
+    if (big) { xt_tpx(x, y, xt_shd(ramp, 0.85f)); xt_tpx(x + 1, y, xt_shd(ramp, 0.55f)); xt_tpx(x, y + 1, xt_shd(ramp, 0.55f)); xt_tpx(x + 1, y + 1, xt_shd(ramp, 0.30f)); xt_tpx(x, y - 1, R_IRON + 6); }
+    else xt_tpx(x, y, xt_shd(ramp, 0.80f));
+}
+static void xt_swag(float x0, float y0, float x1, float y1, float sag, int ramp, int beads) {   /* a garland hung between two points */
+    int n = (int)(fabsf(x1 - x0) * xt_tsc * 2) + 2, last = -99;
+    for (int i = 0; i <= n; i++) {
+        float t = i / (float)n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+        int px = xt_bX(X), py = xt_bY(Y);
+        if (beads) { if (px - last >= 2) { xt_tpx(px, py, xt_shd(ramp, 0.85f)); last = px; } }
+        else { uint8_t c = xt_tget(px, py); if (c == C_CLEAR) continue; xt_tpx(px, py, xt_shd(ramp, 0.62f + 0.2f * (px & 1))); xt_tpx(px, py + 1, xt_shd(ramp, 0.38f)); }
+    }
+}
+
+/* ---- Tree I: the Watch Fir. Tall and narrow, five boughs, in a coopered tub bound with iron; tallow candles on the tips, a red
+ * ribbon wound down it, a few gilt baubles, a star of bone. ---- */
+static void xt_tree_fir(int frame) {
+    static const xt_Tier T[5] = { { 6, 15, 0.5f, 6 }, { 12, 24, 2, 10 }, { 20, 33, 3, 13.5f }, { 29, 42, 4, 17 }, { 38, 51, 5, 20 } };
+    for (int py = 0; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {     /* the trunk, then the tub */
+        float X = xt_dX(px), Y = xt_dY(py), dx = X - 32.0f;
+        if (Y >= 50 && Y < 55 && fabsf(dx) < 2.0f) xt_tpx(px, py, xt_shd(R_WOOD, 0.22f + 0.1f * (dx < 0)));
+        float hw = 9.5f - (Y - 54) * 0.25f;
+        if (Y >= 54 && Y < 64 && fabsf(dx) < hw) {
+            int stave = (int)floorf((dx + hw) / (hw * 2) * 7);
+            float v = 0.42f + 0.22f * (1 - fabsf(dx) / hw) - (dx > 0) * 0.1f + (xt_hf(stave, 0, 5) - 0.5f) * 0.12f + (xt_hf(px, py, 6) - 0.5f) * 0.06f;
+            uint8_t c = xt_shd(R_WOOD, v);
+            float sx = (dx + hw) / (hw * 2) * 7; if (sx - floorf(sx) < 0.12f) c = xt_shd(R_WOOD, 0.18f);
+            if ((Y >= 55.5f && Y < 57) || (Y >= 61 && Y < 62.5f)) c = xt_shd(R_IRON, 0.35f + 0.25f * (1 - fabsf(dx) / hw) + (dx < 0) * 0.1f);
+            if (Y < 55) c = xt_shd(R_WOOD, 0.62f);                            /* its rim */
+            xt_tpx(px, py, c);
+        }
+    }
+    xt_needles(T, 5, 17, 0, 0);
+    for (int i = 0; i < 5; i++) {                                         /* the ribbon, wound down: a xt_swag across each bough */
+        const xt_Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.55f, w = (t->w0 + (t->w1 - t->w0) * 0.6f) * 0.9f;
+        if (i) xt_swag(32 - w, y + (i & 1 ? 2 : 0), 32 + w, y + (i & 1 ? 0 : 2), 1.4f, R_BLOOD, 0);
+    }
+    xt_outline(R_MOSS + 0);
+    static const float BB[][2] = { { 28, 21 }, { 36.5f, 29 }, { 26, 38 }, { 37, 46 }, { 30, 47 } };
+    for (int i = 0; i < 5; i++) xt_bauble(BB[i][0], BB[i][1], R_GOLD, xt_tsc > 0.9f);
+    for (int i = 1; i < 5; i++) {                                         /* the candles, at each bough's tips */
+        const xt_Tier *t = &T[i]; float y = t->y1 - 0.5f, w = t->w1 - 1.5f;
+        xt_candle(32 - w, y, frame, R_BONE + 14, 3); xt_candle(32 + w, y, frame, R_BONE + 14, 3);
+        if (i >= 3) xt_candle(32 + (i == 3 ? -4 : 5), t->y0 + 6, frame, R_BONE + 14, 3);
+    }
+    int sx = xt_bX(32), sy = xt_bY(5);                                          /* the star, cut from bone */
+    static const char *STAR[5] = { "..#..", ".###.", "#####", ".#.#.", "#...#" };
+    for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) if (STAR[y][x] == '#') xt_tpx(sx - 2 + x, sy - 4 + y, xt_shd(R_BONE, y < 2 ? 0.95f : 0.7f - (x > 2) * 0.15f));
+}
+
+/* ---- Tree II: the Grave Yew. Low and broad, three ragged boughs rimed with frost, planted in a cracked stone urn with a skull
+ * on its belly; beeswax candles in iron clips, strings of bone beads, holly berries, and an iron crown of three candles. ---- */
+static void xt_tree_yew(int frame) {
+    static const xt_Tier T[4] = { { 13, 22, 0.5f, 8 }, { 18, 32, 3, 15 }, { 26, 41, 4, 20 }, { 34, 49, 5, 23 } };
+    for (int py = 0; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {     /* the urn: a bowl on a foot */
+        float X = xt_dX(px), Y = xt_dY(py), dx = X - 32.0f, hw = -1;
+        if (Y >= 48 && Y < 58) { float t = (Y - 48) / 10.0f; hw = 11.0f - t * t * 5.0f; }
+        else if (Y >= 58 && Y < 61) hw = 3.5f;
+        else if (Y >= 61 && Y < 64) hw = 7.0f;
+        if (hw < 0 || fabsf(dx) >= hw) continue;
+        float v = 0.38f + 0.30f * (1 - fabsf(dx) / hw) + (dx < 0) * 0.08f + (xt_hf(px, py, 41) - 0.5f) * 0.10f;
+        if (Y < 49.5f) v = 0.78f;                                          /* its lip */
+        if (Y >= 61 && Y < 62) v += 0.12f;
+        xt_tpx(px, py, xt_shd(R_STONE, v));
+    }
+    int ux = xt_bX(32), uy = xt_bY(53);                                         /* the skull on its belly, worn */
+    static const char *SK[5] = { ".###.", "#o#o#", "##.##", ".#.#.", "" };
+    for (int y = 0; y < 4; y++) for (int x = 0; x < 5; x++) if (SK[y][x] == '#') xt_tpx(ux - 2 + x, uy - 2 + y, xt_shd(R_STONE, 0.82f)); else if (SK[y][x] == 'o') xt_tpx(ux - 2 + x, uy - 2 + y, xt_shd(R_STONE, 0.12f));
+    for (int i = 0; i < 4; i++) xt_tpx(xt_bX(37) + (i > 1), xt_bY(50) + i, xt_shd(R_STONE, 0.15f));   /* the crack */
+    xt_needles(T, 4, 61, 1, 0.45f);
+    for (int i = 1; i < 4; i++) {                                         /* bone beads, hung in swags */
+        const xt_Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.5f, w = (t->w0 + (t->w1 - t->w0) * 0.55f) * 0.85f;
+        xt_swag(32 - w, y, 32 + 2, y + 2, 2.0f, R_BONE, 1); xt_swag(32 + 2, y + 2, 32 + w, y - 1, 1.8f, R_BONE, 1);
+    }
+    xt_outline(R_MOSS + 0);
+    static const float HB[][2] = { { 25, 27 }, { 39, 36 }, { 28, 45 }, { 41, 47 }, { 33, 23 } };
+    for (int i = 0; i < 5; i++) {                                         /* holly: three berries on a dark leaf */
+        int x = xt_bX(HB[i][0]), y = xt_bY(HB[i][1]);
+        xt_tpx(x - 1, y + 1, xt_shd(R_MOSS, 0.12f)); xt_tpx(x + 1, y + 1, xt_shd(R_MOSS, 0.12f));
+        xt_tpx(x, y, xt_shd(R_BLOOD, 0.85f)); if (xt_tsc > 0.9f) { xt_tpx(x + 1, y, xt_shd(R_BLOOD, 0.65f)); xt_tpx(x, y + 1, xt_shd(R_BLOOD, 0.55f)); }
+    }
+    for (int i = 1; i < 4; i++) {                                         /* the candles, honey-coloured, clipped on */
+        const xt_Tier *t = &T[i]; float y = t->y1 - 0.5f, w = t->w1 - 2.0f;
+        xt_candle(32 - w, y, frame, R_WARM + 14, 3); xt_clip(32 - w, y);
+        xt_candle(32 + w, y, frame, R_WARM + 14, 3); xt_clip(32 + w, y);
+        if (i == 2) { xt_candle(32 - 6, t->y0 + 7, frame, R_WARM + 14, 3); xt_candle(32 + 7, t->y0 + 8, frame, R_WARM + 14, 3); }
+    }
+    int cx = xt_bX(32), cy = xt_bY(12);                                         /* the crown: an iron band, three prongs, a xt_candle on each */
+    for (int x = -3; x <= 3; x++) xt_tpx(cx + x, cy, xt_shd(R_IRON, 0.5f + (x < 0) * 0.15f));
+    for (int k = -1; k <= 1; k++) { xt_tpx(cx + k * 3, cy - 1, xt_shd(R_IRON, 0.45f)); xt_candle((float)(32 + k * 3 / xt_tsc), 12 - 1.0f / xt_tsc, frame, R_WARM + 14, k ? 2 : 3); }
+}
+
+/* ---- the second pair, more of the crypt in them ---- */
+static void xt_skull_px(int x, int y, int big, float lo) {                /* a little skull, its sockets dark; (x, y) its crown's middle */
+    static const char *BIG[5] = { ".###.", "#####", "#o#o#", "##.##", ".#.#." };
+    static const char *SMALL[3] = { "###", "o#o", ".#." };
+    const char *const *g = big ? BIG : SMALL; int n = big ? 5 : 3, h = big ? 5 : 3;
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < n; xx++) {
+        char ch = g[yy][xx]; if (ch == '.') continue;
+        xt_tpx(x - n / 2 + xx, y + yy, ch == 'o' ? (uint8_t)(R_BONE + 1) : xt_shd(R_BONE, lo + 0.35f * (1.0f - yy / (float)h) - (xx > n / 2) * 0.1f));
+    }
+}
+static void xt_bone_line(float x0, float y0, float x1, float y1, float lo) {   /* a long bone, knuckled at each end */
+    int n = (int)(hypotf(x1 - x0, y1 - y0) * xt_tsc) + 1;
+    for (int i = 0; i <= n; i++) { float t = i / (float)n; xt_tpx(xt_bX(x0 + (x1 - x0) * t), xt_bY(y0 + (y1 - y0) * t), xt_shd(R_BONE, lo + 0.15f * (t < 0.5f))); }
+    if (xt_tsc > 0.9f) for (int e = 0; e < 2; e++) { int x = xt_bX(e ? x1 : x0), y = xt_bY(e ? y1 : y0); xt_tpx(x, y - 1, xt_shd(R_BONE, lo + 0.2f)); xt_tpx(x, y + 1, xt_shd(R_BONE, lo)); }
+}
+static void xt_drip_candle(float X, float Y, int frame, uint8_t wax, int hgt) {   /* a xt_candle gone long, its wax run down */
+    for (int i = 0; i < 6 && xt_tget(xt_bX(X), xt_bY(Y) + 1) == C_CLEAR; i++) X += (X < 32 ? 1.0f : -1.0f) / xt_tsc;   /* seated on a bough, not in the air */
+    if (xt_tget(xt_bX(X), xt_bY(Y) + 1) == C_CLEAR) Y += 1.0f / xt_tsc;
+    xt_candle(X, Y, frame, wax, hgt);
+    int x = xt_bX(X), y = xt_bY(Y);
+    if (xt_tsc < 0.9f && hgt > 2) hgt = 2;
+    xt_tpx(x + 1, y - hgt + 1 + (int)(xt_hs(x, y, 3) & 1), (uint8_t)(wax - 3));
+    xt_tpx(x, y + 1, (uint8_t)(wax - 5));
+}
+static void xt_chain(float x0, float y0, float x1, float y1, float sag) {     /* an iron xt_chain swagged across the boughs */
+    int n = (int)(fabsf(x1 - x0) * xt_tsc * 2) + 2;
+    for (int i = 0; i <= n; i++) {
+        float t = i / (float)n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+        int px = xt_bX(X), py = xt_bY(Y);
+        if (xt_tget(px, py) == C_CLEAR) continue;
+        xt_tpx(px, py, xt_shd(R_IRON, (px & 1) ? 0.72f : 0.38f));
+        if (!(px & 1) && xt_tsc > 0.9f) xt_tpx(px, py - 1, xt_shd(R_IRON, 0.25f));
+    }
+}
+static void xt_web(float x0, float y0, float x1, float y1, float sag) {       /* a cobweb's thread, pale and broken */
+    int n = (int)(fabsf(x1 - x0) * xt_tsc * 2) + 2;
+    for (int i = 0; i <= n; i++) {
+        float t = i / (float)n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+        int px = xt_bX(X), py = xt_bY(Y);
+        if (xt_hf(px, py, 77) < 0.22f) continue;
+        xt_tpx(px, py, xt_shd(R_STONE, 0.62f + 0.2f * xt_hf(px, py, 78)));
+    }
+}
+static void xt_lantern(float X, float Y, int frame) {                       /* a little iron cage hung on a thread, a flame in it */
+    int x = xt_bX(X), y = xt_bY(Y), big = xt_tsc > 0.9f;
+    xt_tpx(x, y - 1, xt_shd(R_IRON, 0.4f));
+    int h = big ? 4 : 3;
+    for (int yy = 0; yy < h; yy++) { xt_tpx(x - 1, y + yy, xt_shd(R_IRON, 0.80f)); xt_tpx(x + 1, y + yy, xt_shd(R_IRON, 0.5f)); }
+    xt_tpx(x, y, xt_shd(R_IRON, 0.5f)); xt_tpx(x, y + h - 1, xt_shd(R_IRON, 0.35f));
+    for (int yy = 1; yy < h - 1; yy++) xt_tpx(x, y + yy, (uint8_t)(R_FLAME + (yy == h - 2 ? 15 : 10 - (int)(xt_hs(x, y, (uint32_t)frame) % 3))));
+}
+
+/* ---- Tree III: the Ossuary Fir. A dark fir, its boughs cut in points, rising out of a heap of skulls and long bones; an iron
+ * xt_chain swagged round it, little skulls hung for baubles, tallow candles in drips, and a lancet of iron at the top with a xt_candle
+ * in its window. ---- */
+static void xt_tree_ossuary(int frame) {
+    static const xt_Tier T[5] = { { 8, 17, 0.5f, 5.5f }, { 14, 26, 1.0f, 10 }, { 21, 34, 1.5f, 13.5f }, { 29, 42, 2, 17 }, { 37, 49, 2.5f, 20 } };
+    for (int py = 0; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {     /* the trunk, black and twisted */
+        float X = xt_dX(px), Y = xt_dY(py), dx = X - 32.0f - sinf(Y * 0.7f) * 0.6f;
+        if (Y >= 47 && Y < 56 && fabsf(dx) < 2.2f) xt_tpx(px, py, xt_shd(R_WOOD, 0.12f + 0.12f * (dx < 0) + xt_hf(px, py, 9) * 0.06f));
+    }
+    xt_g_jag = 1.0f; xt_g_dark = 0.82f;
+    xt_needles(T, 5, 23, 1, 0);
+    xt_g_jag = 0; xt_g_dark = 1.0f;
+    for (int i = 1; i < 5; i++) {                                         /* the xt_chain, wound down */
+        const xt_Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.5f, w = (t->w0 + (t->w1 - t->w0) * 0.55f) * 0.95f;
+        xt_chain(32 - w, y + (i & 1 ? 2.5f : 0), 32 + w, y + (i & 1 ? 0 : 2.5f), 1.6f);
+    }
+    xt_outline(R_MOSS + 0);
+    /* the heap: two rows of skulls, femurs crossed through them, the trunk going in at the top */
+    xt_bone_line(21, 58, 43, 54, 0.5f); xt_bone_line(20, 54, 44, 59, 0.55f);
+    if (xt_tsc > 0.9f) {
+        static const float S1[4] = { 23, 29, 35, 41 }, S2[3] = { 26, 32, 38 };
+        for (int i = 0; i < 4; i++) xt_skull_px(xt_bX(S1[i]), xt_bY(58.5f), 1, 0.45f + 0.08f * (i == 1));
+        for (int i = 0; i < 3; i++) xt_skull_px(xt_bX(S2[i]), xt_bY(53.5f), 1, 0.52f);
+        xt_skull_px(xt_bX(32), xt_bY(49.5f), 1, 0.6f);
+    } else {
+        int cx = xt_bX(32), by = xt_th - 5;                                     /* at this size: three skulls, one atop them */
+        for (int i = -1; i <= 1; i++) xt_skull_px(cx + i * 6, by, 1, 0.45f + 0.08f * (i == 0));
+        xt_skull_px(cx, by - 5, 1, 0.58f);
+    }
+    for (int px = xt_bX(19); px <= xt_bX(45); px++) for (int py = xt_bY(62); py < xt_th; py++)   /* bones spilled at its foot */
+        if (xt_hf(px, py, 31) < 0.55f) xt_tpx(px, py, xt_shd(R_BONE, 0.22f + xt_hf(px, py, 32) * 0.3f));
+    static const float SB[][2] = { { 28, 22 }, { 37, 30 }, { 25, 38 }, { 38.5f, 45 } };
+    for (int i = 0; i < 4; i++) {                                         /* little skulls hung for baubles */
+        int x = xt_bX(SB[i][0]), y = xt_bY(SB[i][1]);
+        xt_tpx(x, y - 1, xt_shd(R_IRON, 0.35f));
+        if (xt_tsc > 0.9f) xt_skull_px(x, y, 0, 0.55f); else xt_tpx(x, y, xt_shd(R_BONE, 0.85f));
+    }
+    for (int i = 1; i < 5; i++) {                                         /* the candles, at the boughs' points */
+        const xt_Tier *t = &T[i]; float y = t->y1 + 0.5f, w = t->w1 - 1.0f;
+        xt_drip_candle(32 - w, y, frame, R_BONE + 14, 3); xt_drip_candle(32 + w, y, frame, R_BONE + 14, 3);
+        if (i == 2 || i == 4) xt_drip_candle(32 + (i == 2 ? 4.5f : -5.5f), t->y0 + 7, frame, R_BONE + 14, 3);
+    }
+    int x = xt_bX(32), y = xt_bY(8);                                            /* the lancet: an iron arch, cusped, a flame in it */
+    static const char *L[9] = { "...#...", "..#.#..", ".#...#.", ".#...#.", "#.....#", "#.....#", "#.....#", "#######", "..###.." };
+    static const char *Ls[6] = { "..#..", ".#.#.", "#...#", "#...#", "#####", ".###." };
+    int big = xt_tsc > 0.9f, lh = big ? 9 : 6, lw = big ? 7 : 5;
+    for (int yy = 0; yy < lh; yy++) for (int xx = 0; xx < lw; xx++) if ((big ? L : Ls)[yy][xx] == '#') xt_tpx(x - lw / 2 + xx, y - lh + 1 + yy, xt_shd(R_IRON, 0.86f - (xx > lw / 2) * 0.25f - yy * 0.02f));
+    int fy = y - (big ? 3 : 2);
+    xt_tpx(x, fy, R_FLAME + 15); xt_tpx(x, fy - 1, R_FLAME + 11); if (big) xt_tpx(x + (int)(xt_hs(x, fy, (uint32_t)frame) % 3) - 1, fy - 2, R_FLAME + 7);
+    xt_tpx(x, fy + 1, R_BONE + 13);
+}
+
+/* ---- Tree IV: the Mourning Yew. Near black and hung with cobwebs, in a reliquary of carved stone (two lancet niches, a
+ * pinnacle at each corner); red candles weeping wax, iron cage lanterns, swags of dark red velvet, and on top a skull crowned
+ * in iron with three candles burning on the crown. ---- */
+static void xt_tree_mourning(int frame) {
+    static const xt_Tier T[4] = { { 14, 24, 0.5f, 7.5f }, { 20, 33, 1.5f, 14 }, { 27, 41, 2, 18.5f }, { 35, 49, 2.5f, 22 } };
+    for (int py = 0; py < xt_th; py++) for (int px = 0; px < xt_tw; px++) {     /* the reliquary */
+        float X = xt_dX(px), Y = xt_dY(py), dx = X - 32.0f, adx = fabsf(dx);
+        int in = 0; float v = 0;
+        if (Y >= 49 && Y < 51 && adx < 12.5f) { in = 1; v = 0.80f; }                          /* its cornice */
+        else if (Y >= 51 && Y < 61 && adx < 11.0f) { in = 1; v = 0.42f + 0.22f * (1 - adx / 11) + (dx < 0) * 0.08f; }
+        else if (Y >= 61 && Y < 64 && adx < 12.5f) { in = 1; v = 0.55f + (Y < 62) * 0.15f; }   /* its plinth */
+        else if (Y >= 45 && Y < 49 && adx > 9.5f && adx < 12.0f && (adx - 9.5f) * 1.6f > (49 - Y) * 0.6f) { in = 1; v = 0.66f; }  /* the pinnacles */
+        if (!in) continue;
+        for (int k = -1; k <= 1; k += 2) {                                 /* two lancet niches, dark within */
+            float nx = dx - k * 5.0f, top = 53.0f + fabsf(nx) * 1.1f;
+            if (fabsf(nx) < 2.6f && Y > top && Y < 59.5f) v = 0.10f + (Y > 58.5f) * 0.12f;
+            else if (fabsf(nx) < 3.4f && Y > top - 1 && Y < 60.2f) v = fminf(v, 0.30f);
+        }
+        if (adx > 10.0f && Y >= 51 && Y < 61) v -= 0.12f;                                   /* the buttresses' shade */
+        xt_tpx(px, py, xt_shd(R_STONE, v + (xt_hf(px, py, 51) - 0.5f) * 0.08f));
+    }
+    for (int k = -1; k <= 1; k += 2) { int px = xt_bX(32 + k * 5.0f), py = xt_bY(58); xt_tpx(px, py, R_FLAME + 9); xt_tpx(px, py - 1, R_FLAME + 13); }  /* a votive in each niche */
+    xt_g_jag = 1.0f; xt_g_dark = 0.62f;
+    xt_needles(T, 4, 67, 1, 0);
+    xt_g_jag = 0; xt_g_dark = 1.0f;
+    for (int i = 1; i < 4; i++) {                                         /* velvet swags, dark red */
+        const xt_Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.55f, w = (t->w0 + (t->w1 - t->w0) * 0.6f) * 0.9f;
+        xt_swag(32 - w, y, 32 + w, y + (i & 1 ? 1.5f : -1.0f), 2.2f, R_BLOOD, 0);
+    }
+    xt_outline(R_MOSS + 0);
+    for (int i = 0; i < 3; i++) {                                         /* cobwebs, from tip to tip, and down to the stone */
+        const xt_Tier *a = &T[i], *b = &T[i + 1];
+        for (int s = -1; s <= 1; s += 2) { xt_web(32 + s * (a->w1 - 0.5f), a->y1 + 1.0f, 32 + s * (a->w1 * 0.35f), b->y0 + (b->y1 - b->y0) * 0.6f, 2.2f); }
+    }
+    xt_web(32 + T[3].w1 - 1.0f, T[3].y1 + 0.5f, 43.0f, 50.0f, 0.5f); xt_web(32 - T[3].w1 + 1.0f, T[3].y1 + 0.5f, 21.0f, 50.0f, 0.4f);
+    static const float LN[][2] = { { 27, 29 }, { 38, 37 }, { 30.5f, 44 } };
+    for (int i = 0; i < 3; i++) xt_lantern(LN[i][0], LN[i][1], frame);
+    for (int i = 1; i < 4; i++) {                                         /* red candles, weeping */
+        const xt_Tier *t = &T[i]; float y = t->y1 + 0.5f, w = t->w1 - 1.5f;
+        xt_drip_candle(32 - w, y, frame, R_BLOOD + 13, 3); xt_drip_candle(32 + w, y, frame, R_BLOOD + 13, 3);
+    }
+    xt_drip_candle(32 + 6.5f, T[2].y0 + 8, frame, R_BLOOD + 13, 3);
+    int x = xt_bX(32), y = xt_bY(14);                                           /* the crowned skull */
+    if (xt_tsc > 0.9f) {
+        xt_skull_px(x, y - 4, 1, 0.55f);
+        for (int xx = -3; xx <= 3; xx++) xt_tpx(x + xx, y - 5, xt_shd(R_IRON, 0.55f + (xx < 0) * 0.12f));
+        for (int k = -1; k <= 1; k++) { xt_tpx(x + k * 3, y - 6, xt_shd(R_IRON, 0.45f)); }
+        for (int k = -1; k <= 1; k++) xt_candle((float)(32 + k * 3), 14 - 7.0f, frame, R_BLOOD + 13, k ? 2 : 3);
+        xt_tpx(x - 2, y - 4, R_BLOOD + 11); xt_tpx(x + 3, y - 3, R_BLOOD + 10);   /* the wax run over it */
+    } else {
+        xt_skull_px(x, y - 4, 1, 0.6f);
+        for (int xx = -2; xx <= 2; xx++) xt_tpx(x + xx, y - 5, xt_shd(R_IRON, 0.6f));
+        for (int k = -1; k <= 1; k++) { int cx = x + k * 2; xt_tpx(cx, y - 6, R_BLOOD + 13); xt_tpx(cx, y - 7, R_FLAME + 15); if (!k) xt_tpx(cx, y - 8, R_FLAME + 10); }
+    }
+}
+
+void crawl_xmas_tree(uint8_t *buf, int w, int h, float s, int tree, int frame) {   /* tree 0 to 3; the game's are 2 and 3 */
+    xt_tb = buf; xt_tw = w; xt_th = h; xt_tsc = s; memset(buf, C_CLEAR, (size_t)w * h);
+    switch (tree) { case 0: xt_tree_fir(frame); break; case 1: xt_tree_yew(frame); break; case 2: xt_tree_ossuary(frame); break; default: xt_tree_mourning(frame); }
+}
+static void crawl_art_trees(void) {                                /* SP_XTREE + kind * 2 + frame: 0 the Ossuary Fir, 1 the Mourning Yew */
+    static uint8_t b[TS * TS];
+    for (int k = 0; k < 2; k++) for (int f = 0; f < 2; f++) {
+        crawl_xmas_tree(b, TS, TS, 1.0f, 2 + k, f);
+        for (int x = 0; x < TS; x++) for (int y = 0; y < TS; y++) crawl_spr[SP_XTREE + k * 2 + f][x * TS + y] = b[y * TS + x];
+    }
+}

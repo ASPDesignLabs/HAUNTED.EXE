@@ -7,10 +7,12 @@ const LIM = { minW: 20, maxW: 256, minH: 10, maxH: 64, things: 160, platW: 8, li
 const TILES = '#%,.=^~';                          /* F is a falling block: a thing, laid with the dark behind it */
 const SOLID = new Set(['#', '%']);
 const TILE_NAMES = { '#': 'Stone', '%': 'Brick', ',': 'Back wall', '.': 'The dark', '=': 'Ledge', '^': 'Spikes', '~': 'Standing poison' };
-const KINDS = ['door', 'plat', 'fall', 'flow', 'mob', 'gold', 'key', 'life', 'switch', 'torch', 'gate', 'plate', 'zone', 'current', 'haz', 'ledge', 'power'];
+const KINDS = ['door', 'plat', 'fall', 'flow', 'mob', 'gold', 'key', 'life', 'switch', 'torch', 'gate', 'plate', 'zone', 'current', 'haz', 'ledge', 'power', 'snow', 'tree'];
 const OPS = { door: 'DOOR', plat: 'PLAT', fall: 'FALL', flow: 'FLOW', mob: 'MOB', gold: 'GOLD', key: 'KEY', life: 'LIFE', switch: 'SWITCH', torch: 'TORCH',
-              gate: 'GATE', plate: 'PLATE', zone: 'ZONE', current: 'CURRENT', haz: 'HAZ', ledge: 'LEDGE', power: 'POWER' };
-const NEED = { door: 4, plat: 8, fall: 3, flow: 7, mob: 4, gold: 4, key: 4, life: 3, switch: 4, torch: 3, gate: 5, plate: 3, zone: 5, current: 8, haz: 4, ledge: 4, power: 4 };
+              gate: 'GATE', plate: 'PLATE', zone: 'ZONE', current: 'CURRENT', haz: 'HAZ', ledge: 'LEDGE', power: 'POWER', snow: 'SNOW', tree: 'TREE' };
+const NEED = { door: 4, plat: 8, fall: 3, flow: 7, mob: 4, gold: 4, key: 4, life: 3, switch: 4, torch: 3, gate: 5, plate: 3, zone: 5, current: 8, haz: 4, ledge: 4, power: 4, snow: 6, tree: 4 };
+/* Christmas (docs/PLAN-christmas.md): snow falling in a box, over the back wall (FALL) or through it onto a night sky (SKY), in any
+   month; a tree on the back wall, only while Christmas is on */
 /* 26 November: the powerups (side_fx.c's sd_fx_power) and how long each lasts unless told */
 const POWERS = ['RAPID', 'MIGHT', 'WARD'], POWER_NAMES = { RAPID: 'Quickened hands', MIGHT: 'Might', WARD: 'Ward' }, POWER_SECS = 10;
 /* the crypt's traps in side view, each in the shape of its own (side_text.c's sd_haz_family): their names as the game shows them */
@@ -93,6 +95,8 @@ function line(t) {
     case 'key': p.push(t.c | 0); break;
     case 'switch': p.push(t.thing == null ? -1 : t.thing | 0); if (t.toggle) p.push('TOGGLE'); if (+t.timer > 0) p.push('TIMER', sec(t.timer)); break;
     case 'ledge': p.push(t.w | 0); break;
+    case 'snow': p.push(t.w | 0, t.h | 0, t.sky ? 'SKY' : 'FALL'); break;
+    case 'tree': p.push(t.yew ? 'YEW' : 'OSSUARY'); break;
     case 'power': p.push(t.kind || 'RAPID', sec(t.secs || POWER_SECS)); break;
     case 'gate': p.push(t.w | 0, t.h | 0); if (t.open) p.push('OPEN'); break;
     case 'zone': p.push(t.w | 0, t.h | 0); break;
@@ -262,6 +266,14 @@ function parse(text, kindIds, tuneNames) {
         case 'ledge':
             t.w = iv[3]; if (!(t.w >= 1 && t.x + t.w <= m.w)) return bad('a ledge runs off the map');
             break;
+        case 'snow':
+            t.w = iv[3]; t.h = iv[4]; t.sky = w[5] === 'SKY';
+            if (w[5] !== 'SKY' && w[5] !== 'FALL') return bad('snow is FALL or SKY: ' + w[5]);
+            if (!(t.w >= 1 && t.h >= 1 && t.x + t.w <= m.w && t.y + t.h <= m.h)) return bad("snow's box is outside the map");
+            break;
+        case 'tree':
+            t.yew = w[3] === 'YEW'; if (w[3] !== 'YEW' && w[3] !== 'OSSUARY') return bad('a tree is OSSUARY or YEW: ' + w[3]);
+            break;
         case 'power':
             t.kind = w[3]; if (!POWERS.includes(t.kind)) return bad('a powerup is RAPID, MIGHT or WARD: ' + t.kind);
             t.secs = w.length > 4 && parseFloat(w[4]) > 0 ? parseFloat(w[4]) : POWER_SECS;
@@ -399,6 +411,8 @@ function label(t, kinds) {
     case 'ledge': return `A ledge, ${t.w} wide${t.stopped ? ', off at the start' : ''}`;
     case 'power': return `${POWER_NAMES[t.kind] || 'A powerup'}, ${t.secs || POWER_SECS} s`;
     case 'torch': return 'A torch';
+    case 'snow': return t.sky ? `Snow from an open sky, ${t.w} by ${t.h}` : `Snow falling, ${t.w} by ${t.h}`;
+    case 'tree': return t.yew ? 'A Christmas tree: the Mourning Yew' : 'A Christmas tree: the Ossuary Fir';
     case 'gate': return `A gate, ${t.w} by ${t.h}${t.tag ? ': ' + t.tag : ''}`;
     case 'plate': return 'A pressure plate' + (t.tag ? ': ' + t.tag : '');
     case 'zone': return 'An unseen zone' + (t.tag ? ': ' + t.tag : '');

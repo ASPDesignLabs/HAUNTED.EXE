@@ -10,6 +10,7 @@
 uint8_t side_tile[NST][STS * STS];
 uint8_t side_wreath[4][3][STS * STS];
 uint8_t side_snow[NSN][STS * STS];
+uint8_t side_tree[2][2][SDTREE_W * SDTREE_H];
 uint8_t side_fig[NSF][SF_W * SF_H];
 uint8_t side_fig_part[NSF][SF_W * SF_H];
 const char *const SIDE_FRAME_NAME[NSF] = {
@@ -531,6 +532,7 @@ void side_art_init(void) {
     for (int f = 0; f < 3; f++) torch(side_tile[ST_TORCH0 + f], f);
     for (int l = 0; l < 3; l++) { snow_cap(side_snow[SN_STONE + l], side_tile[ST_STONE0], 4, l); snow_cap(side_snow[SN_BRICK + l], side_tile[ST_BRICK], 6, l); }
     snow_ledge(side_snow[SN_LEDGE], side_tile[ST_LEDGE]);
+    for (int k = 0; k < 2; k++) for (int f = 0; f < 2; f++) crawl_xmas_tree(side_tree[k][f], SDTREE_W, SDTREE_H, 40.0f / 61.0f, 2 + k, f);   /* as the owner's sheet */
     for (int k = 0; k < 4; k++) for (int f = 0; f < 3; f++) crawl_xmas_wreath(side_wreath[k][f], STS, STS, 0.42f, 8.0f, 8.5f, k, 0, f);   /* as the owner's sheet */
     chain(side_tile[ST_CHAIN]);
     make_figure();

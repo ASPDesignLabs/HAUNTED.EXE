@@ -197,7 +197,7 @@ static int drawn_torches(void);                                    /* the owner'
  * chandelier (the three hanging) or a lantern (the cage) till their sheet is approved. Here, not in drawn.c, so that the generator's
  * own light props can be noted by style as they are laid (gen_level.c), for the editor's listing and for a drawing that has its own. */
 enum { DL_CHANDELIER, DL_LANTERN, DL_CANDLESTAND, DL_BRAZIER, DL_MINELAMP, DL_CRYSTALS, DL_FIREPIT, DL_MAGMA, DL_TOTEM,
-       DL_CORONA, DL_SANCTUARY, DL_BONES, DL_CAGE, NDL };
+       DL_CORONA, DL_SANCTUARY, DL_BONES, DL_CAGE, DL_XTREE_OSSUARY, DL_XTREE_YEW, NDL };   /* the last two: Christmas's trees (docs/PLAN-christmas.md) */
 typedef struct { int style, x, y; } DrawnLight;
 #define GLP_MAX 96
 static struct { int n; struct { int style, x, y, deco, light, kind0; } p[GLP_MAX]; } GLP;   /* the generator's light props laid on this

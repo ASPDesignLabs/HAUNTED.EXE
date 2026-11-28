@@ -350,6 +350,7 @@ enum {
      * cut unlit in the panel of a socket bound to it; by drawn.c's RL_* less one */
     SP_RL1, SP_RL11 = SP_RL1 + NRLOOK - 2, SP_RLH1, SP_RLH11 = SP_RLH1 + NRLOOK - 2, SP_RLB1, SP_RLB11 = SP_RLB1 + NRLOOK - 2,
     SP_PRESENT0, SP_PRESENT4 = SP_PRESENT0 + 4, SP_PRESENT0B,   /* Christmas (docs/PLAN-christmas.md): the gold's five ranks as presents, the coins' second frame */
+    SP_XTREE, SP_XTREE_LAST = SP_XTREE + 3,      /* and the trees: the Ossuary Fir, the Mourning Yew, two frames each */
     NSPR
 };
 
@@ -473,6 +474,7 @@ void crawl_art_init(void);                      /* builds everything once */
 extern int crawl_xmas;
 #define XMAS_KIND(mx, my) ((int)(((uint32_t)(mx) * 374761393u + (uint32_t)(my) * 668265263u) >> 13 & 3))   /* a sconce's wreath, at random by its place */
 void crawl_xmas_hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, float bounce, float lift, const EyeAt *keep);   /* a Santa hat into a row-major canvas: cuff's middle cx, its foot by */
+void crawl_xmas_tree(uint8_t *buf, int w, int h, float s, int tree, int frame);   /* a tree (0 to 3; the game's 2 and 3) into a row-major canvas */
 void crawl_xmas_pile(uint8_t *out, int k, int frame);   /* rank k's pile of presents into a 64-by-64 row-major canvas */
 void crawl_xmas_wreath(uint8_t *buf, int w, int h, float s, float cx, float cy, int kind, int st, int frame);   /* a wreath into any row-major canvas: st 0 lit .. 3 cold */
 void crawl_art_level(int level);                /* that level's palette, ruin and rot (call after init) */

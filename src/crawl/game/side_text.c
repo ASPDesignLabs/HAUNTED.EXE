@@ -7,7 +7,10 @@
 #define SD_THINGS 160
 #define SD_TILE 16                                                 /* STS: a tile, in pixels */
 enum { SDT_DOOR, SDT_PLAT, SDT_FALL, SDT_FLOW, SDT_MOB, SDT_GOLD, SDT_KEY, SDT_LIFE, SDT_SWITCH, SDT_TORCH,
-       SDT_GATE, SDT_PLATE, SDT_ZONE, SDT_CURRENT, SDT_HAZ, SDT_LEDGE, SDT_POWER, NSDT };   /* LEDGE, POWER: 26 November */
+       SDT_GATE, SDT_PLATE, SDT_ZONE, SDT_CURRENT, SDT_HAZ, SDT_LEDGE, SDT_POWER, SDT_SNOW, SDT_TREE, NSDT };   /* LEDGE, POWER: 26 November */
+/* SNOW x y w h FALL|SKY (Christmas, docs/PLAN-christmas.md; drawn in any month): snow falling in the box, over the back wall (FALL, a 0)
+ * or through it broken away onto a night sky (SKY, a 1). TREE x y OSSUARY|YEW: a Christmas tree on the back wall, its foot on the
+ * tile's foot, lit; only while Christmas is on, and never in the way */
 /* LEDGE x y w: a ledge w tiles wide (as '='), off at the start with OFF, a trigger's ON laying it. POWER x y RAPID|MIGHT|WARD [secs]: a
  * powerup, taken in passing, a: 0 casting twice as quick, 1 harm doubled, 2 untouchable; f0 seconds (10). SWITCH ... TIMER s: thrown,
  * it goes back by itself after f0 seconds, a metronome quickening the while. FALL ... OFF: no block there till a trigger's ON. */
@@ -221,8 +224,8 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
             continue;
         }
         static const char *const OPS[NSDT] = { "DOOR", "PLAT", "FALL", "FLOW", "MOB", "GOLD", "KEY", "LIFE", "SWITCH", "TORCH",
-                                               "GATE", "PLATE", "ZONE", "CURRENT", "HAZ", "LEDGE", "POWER" };
-        static const int NEED[NSDT] = { 4, 8, 3, 7, 4, 4, 4, 3, 4, 3, 5, 3, 5, 8, 4, 4, 4 };
+                                               "GATE", "PLATE", "ZONE", "CURRENT", "HAZ", "LEDGE", "POWER", "SNOW", "TREE" };
+        static const int NEED[NSDT] = { 4, 8, 3, 7, 4, 4, 4, 3, 4, 3, 5, 3, 5, 8, 4, 4, 4, 6, 4 };
         int k = 0;
         while (k < NSDT && strcmp(op, OPS[k])) k++;
         if (k == NSDT) SDBAD("a word the game doesn't know: %.40s", op);
@@ -290,6 +293,14 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
                 else if (!strcmp(w[i], "TIMER") && i + 1 < n) t.f[0] = (float)atof(w[++i]);
             }
             if (t.f[0] < 0.0f || t.f[0] > 120.0f) SDBAD("a switch's timer is 0 to 120 seconds");
+            break;
+        case SDT_SNOW:
+            t.w = iv[3]; t.h = iv[4];
+            if (t.w < 1 || t.h < 1 || t.x + t.w > L->w || t.y + t.h > L->h) SDBAD("snow's box is outside the map");
+            if (!strcmp(w[5], "SKY")) t.a = 1; else if (strcmp(w[5], "FALL")) SDBAD("snow is FALL or SKY: %.10s", w[5]);
+            break;
+        case SDT_TREE:
+            if (!strcmp(w[3], "YEW")) t.a = 1; else if (strcmp(w[3], "OSSUARY")) SDBAD("a tree is OSSUARY or YEW: %.10s", w[3]);
             break;
         case SDT_LEDGE:
             t.w = iv[3];

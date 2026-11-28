@@ -348,6 +348,8 @@ const LIGHT_STYLES = [
     ['DL_BONES', 'Bone candelabrum', 1, 'Antlers, ribs and skulls bound into a chandelier, candles in the eye sockets: ossuaries, charnel pits. Awaits its sheet; a chandelier till then.'],
     ['DL_CAGE', 'Pierced cage lantern', 1, 'A tall lantern of pierced iron throwing dappled light: passages, small rooms. Awaits its sheet; a lantern till then.'],
     ['DL_CANDLESTAND', 'Candlestand', 0, 'A standing stand of candles: low, walked round.'],
+    ['DL_XTREE_OSSUARY', 'Christmas tree: the Ossuary Fir', 0, 'A dark fir rising from a heap of skulls, candlelit; solid. Only while Christmas is on; laid whatever the generator\'s budget, and counted in it.'],
+    ['DL_XTREE_YEW', 'Christmas tree: the Mourning Yew', 0, 'A near-black yew in a carved reliquary, red candles weeping; solid. Only while Christmas is on; laid whatever the budget, and counted in it.'],
     ['DL_BRAZIER', 'Brazier', 0, 'A brazier of coals on the floor: the Hollows and the Deep.'],
     ['DL_FIREPIT', 'Fire pit', 0, 'A pit of fire in the floor.'],
     ['DL_MINELAMP', 'Mine lamp', 0, 'A miner\'s lamp on a post, solid: the Hollows.'],
