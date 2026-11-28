@@ -66,6 +66,17 @@ roof of lead with a gold cross), ties (ribbon, an iron chain with a gold padlock
 pressed with a skull, a dark rose, a bone skull charm), papers (damask's quatrefoils, bats, a cobweb, little skulls, mourning
 black), and a cobweb strung down the chest's heap. Every pile keeps some gold for the twinkle.
 
+## The snow (step 2, a sheet)
+
+`tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
+`side_art.c`, on `ST_STONE_TOP` and `ST_BRICK_TOP`) becomes a cap of snow, lumped and wrapping every 16, in a cool white with a
+blue glint on top and its lip in shadow, a few icicles under it (in the game better scattered by the cell's place than baked
+into the tile, which repeats them); the ledges' timbers snowed too, if wanted. The falling-snow layer, for the World Editor to
+lay in any month, in two kinds: SNOWFALL, flakes drifting down over whatever back wall is there; OPEN SKY, the back wall broken
+away raggedly onto a night sky (near black, a deep blue lower down, a few stars; full bright, so no torch darkens it) with the
+snow coming through. The flakes are drawn each frame at three depths (far: small, dim, slow; middle; near: a cross, quick,
+swaying), not baked, each column looping every 96 pixels.
+
 ## The switch (step 1, built)
 
 `crawl_xmas` (`crawl.h`, kept in `crawl_art.c`) is the one flag the art and the game read. `xmas_refresh` (`game/input.c`) sets it
@@ -119,3 +130,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the wreaths approved ("Looks great"), shared out at random. The presents' first sheet
   (`presents_draft1.png`). Waiting on the owner's look.
 - 28 November 2026: the presents' second sheet, more of the crypt (`presents_draft2.png`). Waiting on the owner's look.
+- 28 November 2026: the presents approved ("Very well done!"). The snow's first sheet (`snow_draft1.png`). Waiting on the owner's
+  look, and on which of the two layers (or both) and whether the ledges are snowed.

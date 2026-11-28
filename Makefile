@@ -138,6 +138,10 @@ build/wreathmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/wreathmock
 build/presentmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/presentmock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
 
+# snow for the side passages (docs/PLAN-christmas.md, a draft): build/snowmock out.png
+build/snowmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/snowmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
 # Christmas trees for the owner's look (a draft, not in the game): build/treemock out.png
 build/treemock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/treemock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
