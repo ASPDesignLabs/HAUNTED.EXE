@@ -463,6 +463,9 @@ extern const char *const PZ_MARKS[16][7];       /* the marks carved on puzzles' 
 extern const signed char LAMP_BOWL[6][2];       /* where the Lampstand's bowls sit on its sprite, by EL_* */
 int crawl_lamp_flame(int dx, int dy, int rank, float t, int seed);   /* a bowl's flame: its ramp's step there (0 none) */
 void crawl_art_init(void);                      /* builds everything once */
+/* Christmas (docs/PLAN-christmas.md): on through December, or as the title's HELP sets it. The one flag the art and the game
+ * read; set by the game (xmas_refresh), never saved in a grave. */
+extern int crawl_xmas;
 void crawl_art_level(int level);                /* that level's palette, ruin and rot (call after init) */
 enum { PT_NONE, PT_BACKROOMS, PT_SEVERANCE };   /* a pocket's theme */
 void crawl_art_theme(int theme, int level);     /* the palette inside a pocket of that theme, or the level's again */

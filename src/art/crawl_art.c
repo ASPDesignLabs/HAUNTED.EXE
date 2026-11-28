@@ -6,6 +6,7 @@
 #include <math.h>
 
 uint8_t crawl_pal[256][3];
+int crawl_xmas;                                 /* Christmas (crawl.h): set by the game, read by the art */
 uint8_t crawl_cmap[NLIGHT][256];
 uint8_t crawl_tex[NTEX][TS * TS];
 uint8_t crawl_spr[NSPR][TS * TS];

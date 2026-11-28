@@ -38,6 +38,20 @@ lies as worn. It needs 20 rows of room above a skeleton's picture. In
 the game the hat is drawn as its own small overlay pinned to the creature, so it may rise above the creature's picture (a
 skeleton's skull is a row from the top of its 64).
 
+## The switch (step 1, built)
+
+`crawl_xmas` (`crawl.h`, kept in `crawl_art.c`) is the one flag the art and the game read. `xmas_refresh` (`game/input.c`) sets it
+from HELP's choice, kept in the preferences (`SLOT_PREFS`, not a grave): IN DECEMBER (the default), ALWAYS or NEVER, a byte after
+the lessons' (`PL_BYTES_XMAS`, 28 bytes; older preferences read as IN DECEMBER, and older builds ignore the byte). IN DECEMBER
+asks the clock (`localtime`), unless `HVS_XMAS` (0 or 1) stands in for it; the harness sets `HVS_XMAS=0` unless given one, so
+nothing it makes follows the calendar. It is worked out as CATACOMB starts (`crawl_enter`, before the art) and when HELP changes
+it (`EVENT xmas <on> (help <choice>)` in the debug build). The title's HELP is a page of two rows: the lessons, and CHRISTMAS IN
+THE CRYPT; W/S (the D-pad) chooses, E (A) changes, the row chosen in gold between marks. Nothing reads the flag yet.
+
+Tested in the harness only: the dream's log (seeds 3 and 11, 600 s) the same as the build before line for line, but for the lines
+that print a time taken; HELP scripted through all three choices; the sanitizers clean over that and a dream; `make smoke`.
+The Windows and browser builds not compiled here (CI); touch's way through the two rows not tried.
+
 ## Open
 
 - The hats approved ("Looks great!"), with the falling hat drawn taut and high (`media/sheets/christmas/hats_draft4.png`, `build/hatmock out.png`).
@@ -47,7 +61,7 @@ skeleton's skull is a row from the top of its 64).
 ## Steps (proposed; each new piece of art as a sheet first)
 
 0. The trees' and the hats' sheets approved (done).
-1. The switch: the date's test, the HELP toggle, one flag the art and the game read.
+1. The switch: the date's test, the HELP toggle, one flag the art and the game read (done).
 2. Sheets: wreaths (each run's stone, lit and cold if events snuff them), presents by rank, snow tops and the snow layer.
 3. The art in the game behind the flag; the dream's log unchanged with it off.
 4. Trees in the generator (a budget, solid, lit) and in the World Editor (placed by hand, past the budget); side passages' trees.
@@ -69,3 +83,5 @@ skeleton's skull is a row from the top of its 64).
   (`hats_draft3.png`). Next: step 1, the switch.
 - 28 November 2026: the lifted tail looked like a falling turkey (the owner); now the pompom goes higher and the whole bag follows it
   taut (`hats_draft4.png`).
+- 28 November 2026: the falling hat approved ("Much, much better!"). Step 1 built: the switch, HELP's two rows, the harness
+  pinned off the calendar. Next: step 2, the sheets for the wreaths, the presents and the snow.
