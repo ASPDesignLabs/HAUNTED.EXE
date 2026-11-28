@@ -16,7 +16,8 @@ enum { DT_GOLD, DT_KEY, DT_DEAD, DT_SGOLD, DT_MARK, DT_SWITCH, DT_GSEAL, DT_MAP,
        DT_COMPASS, DT_RELIC, DT_SOCKET, DT_LEVER, DT_PLATE, DT_SPOT,
        DT_SIDEDOOR };   /* side (PLAN-side): a side passage's doorway on a wall cell; its kind 16 x the side passage + the link */   /* the events' (docs/PLAN-events.md): RELIC's kind its
                                                                       number in _RELIC; SOCKET's the relic it takes, -1 any; SPOT's its tag */
-typedef struct { int what, kind; float x, y; } DrawnThing;          /* kind: an IT_* for gold, a key's colour, a MOB_* */
+typedef struct { int what, kind; float x, y; } DrawnThing;
+typedef struct { int thing, x, y; } DrawnStep;                      /* a cell of a coin crab's way: its thing (an index in _THING), in order */          /* kind: an IT_* for gold, a key's colour, a MOB_* */
 /* A spawn point from the map editor (docs/PLAN-mapedit.md): where, in the drawing's cells; the kind, or -1 the budget's choice; the
  * chance it is filled, %; its chance of being born to an element, %, or -1 by its rank as elem_roll has it; the element, or -1 the
  * run's favourites; its rank, or -1 the level's usual; 1 + the wake group that fills it (0: as the level is laid); 1 + the tag of the
@@ -69,6 +70,7 @@ typedef struct {
     const DrawnLight *light; int nlight;                           /* its lights (docs/PLAN-lights.md; DrawnLight in generate.c): any, and
                                                                       none of the generator's light props */
     const int *relook;                                             /* each relic's look (RL_*), as many as nrelic; NULL: the bone key */
+    const DrawnStep *step; int nstep;                              /* the coin crabs' ways (docs/PLAN-vermin.md): each a crab's thing and a cell */
 } Drawn;
 /* What a drawn level's events hold while it is played (events.c runs them); laid with the level, never saved */
 #define EV_THINGS 256                       /* a drawing's things, for where this play lays each */
@@ -168,74 +170,93 @@ static const DrawnRoom DRAWN1_ROOM[] = {
     { 18, 12, 4, 4, RT_BURIAL }, { 10, 16, 3, 3, RT_OSSUARY }, { 10, 24, 3, 2, RT_OSSUARY },   /* the east room, the side room, the key room */
     { 0, 23, 3, 9, RT_UNDER }, { 8, 27, 7, 3, RT_CHAPTER }, { 3, 26, 1, 6, RT_KNIGHTS },     /* the west room, the big room, the vault */
 };
+/* Tutorial level 2, redrawn by the owner in the map editor (docs/PLAN-mapedit.md): a back room behind a barred door its plate opens
+ * from inside, a second secret east of the ice, and two side doorways to WHEREAMI (side passage 1): link 0 in the secret's alcove, the
+ * way in; link 1 in the back room, where its first goal lets you out */
 static const char *const DRAWN2_MAP[35] = {
-    "##S++.#########",    /*  0 */
-    "####+.#########",    /*  1 */
-    "###.+.#########",    /*  2 */
-    "##..+..########",    /*  3 */
-    "#+++++++#######",    /*  4 */
-    "#.+.#.+.......#",    /*  5 */
-    "#.+###++++++++#",    /*  6 */
-    "#.+.#.+......+#",    /*  7 */
-    "#.++#.+.####.+#",    /*  8 */
-    "##.+#++#####.+#",    /*  9 */
-    "###+#+##X####=#",    /* 10 */
-    "++G+#+#.+.#.++.",    /* 11 */
-    ".+###+#.+.#.++.",    /* 12 */
-    ".+#+++#.+.#.++.",    /* 13 */
-    ".+#+#+#.+.#.++.",    /* 14 */
-    ".+#+#+#.+.#.++.",    /* 15 */
-    ".+#+++#.+.#IiiI",    /* 16 */
-    ".+#++##.+.#IiiI",    /* 17 */
-    ".+#+h##.+.#IiiI",    /* 18 */
-    ".+#+#+C+++#IiiI",    /* 19 */
-    ".+#+#+######ii#",    /* 20 */
-    "##.+#+.#####ii#",    /* 21 */
-    "#..+#+..####ii#",    /* 22 */
-    "#+++#+++++++++#",    /* 23 */
-    "#.+###...+....#",    /* 24 */
-    "#.+###...+....#",    /* 25 */
-    "#+++#+++++++++#",    /* 26 */
-    "#+++++++#####D#",    /* 27 */
-    "##..+..##....+#",    /* 28 */
-    "###.+.##++++++#",    /* 29 */
-    "###.+.#+++++++#",    /* 30 */
-    "###.+.#+.....+#",    /* 31 */
-    "#######c#######",    /* 32 */
-    "#######QQQ#####",    /* 33 */
-    "#######qqq#####",    /* 34 */
+    "##S++.###################",    /*  0 */
+    "####+.####...############",    /*  1 */
+    "###.+.####...############",    /*  2 */
+    "##..+..###...############",    /*  3 */
+    "#+++++++###B#############",    /*  4 */
+    "#.+.#.+.......###########",    /*  5 */
+    "#.+###++++++++###########",    /*  6 */
+    "#.+.#.+......+###########",    /*  7 */
+    "#.++#.+.####.+###########",    /*  8 */
+    "##.+#++#####.+###########",    /*  9 */
+    "###+#+##X####=###########",    /* 10 */
+    "++G+#+#.+.#.++.##########",    /* 11 */
+    ".+###+#.+.#.++.##########",    /* 12 */
+    ".+#+++#.+.#.++.##########",    /* 13 */
+    ".+#+#+#.+.#.++.##########",    /* 14 */
+    ".+#+#+#.+.#.++.##########",    /* 15 */
+    ".+#+++#.+.#IiiI##########",    /* 16 */
+    ".+#++##.+.#IiiI##########",    /* 17 */
+    ".+#+h##.+.#IiiI##qq#qq#q#",    /* 18 */
+    ".+#+#+C+++#IiiIcqqqqqqqqq",    /* 19 */
+    ".+#+#+######ii###########",    /* 20 */
+    "##.+#+.#####ii###########",    /* 21 */
+    "#..+#+..####ii###########",    /* 22 */
+    "#+++#+++++++++###########",    /* 23 */
+    "#.+###...+....###########",    /* 24 */
+    "#.+###...+....###########",    /* 25 */
+    "#+++#+++++++++###########",    /* 26 */
+    "#+++++++#####D###########",    /* 27 */
+    "##..+..##....+###########",    /* 28 */
+    "###.+.##++++++###########",    /* 29 */
+    "###.+.#+++++++###########",    /* 30 */
+    "###.+.#+.....+###########",    /* 31 */
+    "#######c#################",    /* 32 */
+    "#######QQQ###############",    /* 33 */
+    "#######qqq###############",    /* 34 */
 };
 static const DrawnThing DRAWN2_THING[] = {
-    { DT_GOLD, IT_COINS, 5.30f, 2.50f }, { DT_GOLD, IT_CHALICE, 2.50f, 3.50f },                                     /* the start */
-    { DT_GOLD, IT_COINS, 1.40f, 7.00f }, { DT_GOLD, IT_GEMS, 1.30f, 7.90f },                                        /* the west passage */
-    { DT_GOLD, IT_COINS, 11.10f, 6.40f },                                                                           /* the east hall */
-    { DT_GOLD, IT_CHALICE, 7.40f, 8.70f }, { DT_GOLD, IT_COINS, 5.60f, 12.50f }, { DT_GOLD, IT_COINS, 3.30f, 13.60f },
-    { DT_GOLD, IT_GEMS, 5.70f, 15.50f },                                                                            /* the middle way */
-    { DT_GOLD, IT_CHALICE, 11.30f, 13.90f }, { DT_GOLD, IT_GEMS, 11.30f, 17.40f },                                  /* the map room, the ice */
-    { DT_GOLD, IT_COINS, 7.60f, 11.30f }, { DT_GOLD, IT_CHALICE, 9.30f, 11.40f }, { DT_GOLD, IT_CROWN, 9.60f, 18.60f },   /* the exit room */
-    { DT_GOLD, IT_COINS, 1.60f, 14.90f }, { DT_GOLD, IT_CHEST, 0.40f, 20.60f }, { DT_GOLD, IT_GEMS, 1.60f, 20.60f },     /* the west room */
-    { DT_GOLD, IT_COINS, 9.60f, 24.10f }, { DT_GOLD, IT_CHALICE, 12.20f, 25.40f },                                  /* the great hall */
-    { DT_GOLD, IT_COINS, 1.30f, 27.50f }, { DT_GOLD, IT_COINS, 7.70f, 27.70f }, { DT_GOLD, IT_CHALICE, 2.80f, 28.80f },
-    { DT_GOLD, IT_COINS, 4.00f, 30.50f }, { DT_GOLD, IT_GEMS, 4.90f, 31.70f },                                      /* the south-west lobe */
-    { DT_GOLD, IT_COINS, 9.40f, 28.50f }, { DT_GOLD, IT_CHALICE, 8.60f, 29.30f },                                   /* the south-east room */
-    { DT_SGOLD, IT_CHEST, 9.40f, 33.50f }, { DT_SGOLD, IT_GEMS, 8.50f, 33.60f }, { DT_SGOLD, IT_CROWN, 8.50f, 34.50f },
-    { DT_SGOLD, IT_GEMS, 9.50f, 34.50f },                                                                           /* the secret */
+    { DT_GOLD, IT_COINS, 5.30f, 2.50f }, { DT_GOLD, IT_CHALICE, 2.50f, 3.50f }, { DT_GOLD, IT_COINS, 1.40f, 7.00f },
+    { DT_GOLD, IT_GEMS, 1.30f, 7.90f }, { DT_GOLD, IT_COINS, 11.10f, 6.40f }, { DT_GOLD, IT_CHALICE, 7.40f, 8.70f },
+    { DT_GOLD, IT_COINS, 5.60f, 12.50f }, { DT_GOLD, IT_COINS, 3.30f, 13.60f }, { DT_GOLD, IT_GEMS, 5.70f, 15.50f },
+    { DT_GOLD, IT_CHALICE, 11.30f, 13.90f }, { DT_GOLD, IT_GEMS, 11.30f, 17.40f }, { DT_GOLD, IT_COINS, 7.60f, 11.30f },
+    { DT_GOLD, IT_CHALICE, 9.30f, 11.40f }, { DT_GOLD, IT_CROWN, 9.60f, 18.60f }, { DT_GOLD, IT_COINS, 1.60f, 14.90f },
+    { DT_GOLD, IT_CHEST, 0.40f, 20.60f }, { DT_GOLD, IT_GEMS, 1.60f, 20.60f }, { DT_GOLD, IT_COINS, 9.60f, 24.10f },
+    { DT_GOLD, IT_CHALICE, 12.20f, 25.40f }, { DT_GOLD, IT_COINS, 1.30f, 27.50f }, { DT_GOLD, IT_COINS, 7.70f, 27.70f },
+    { DT_GOLD, IT_CHALICE, 2.80f, 28.80f }, { DT_GOLD, IT_COINS, 4.00f, 30.50f }, { DT_GOLD, IT_GEMS, 4.90f, 31.70f },
+    { DT_GOLD, IT_COINS, 9.40f, 28.50f }, { DT_GOLD, IT_CHALICE, 8.60f, 29.30f }, { DT_SGOLD, IT_CHEST, 9.40f, 33.50f },
+    { DT_SGOLD, IT_GEMS, 8.50f, 33.60f }, { DT_SGOLD, IT_CROWN, 8.50f, 34.50f }, { DT_SGOLD, IT_GEMS, 9.50f, 34.50f },
     { DT_KEY, 0, 7.60f, 30.80f }, { DT_KEY, 2, 1.00f, 19.60f }, { DT_MAP, 0, 12.80f, 15.40f },
     { DT_DEAD, MOB_SKEL, 2.30f, 5.00f }, { DT_DEAD, MOB_BAT, 13.00f, 5.70f }, { DT_DEAD, MOB_SKEL, 3.40f, 9.40f },
     { DT_DEAD, MOB_SKEL, 11.70f, 12.60f }, { DT_DEAD, MOB_SHAMBLER, 7.90f, 13.10f }, { DT_DEAD, MOB_SKEL, 3.50f, 15.00f },
     { DT_DEAD, MOB_SKEL, 9.50f, 16.40f }, { DT_DEAD, MOB_BAT, 14.30f, 17.60f }, { DT_DEAD, MOB_SHAMBLER, 1.40f, 18.20f },
     { DT_DEAD, MOB_SKEL, 7.10f, 22.60f }, { DT_DEAD, MOB_SHAMBLER, 3.10f, 22.90f }, { DT_DEAD, MOB_SKEL, 11.60f, 26.30f },
     { DT_DEAD, MOB_BAT, 12.90f, 28.80f }, { DT_DEAD, MOB_SKEL, 9.30f, 30.80f }, { DT_DEAD, MOB_SHAMBLER, 3.60f, 31.30f },
-    /* the things that want a spell (T22 a): a, b, g, j any line on the main way; c, d, e, f, h, i the class's own. a is moved a
-     * row north and f, g, h set to their walls, off the lanes they were drawn on */
-    { DT_MARK, 0, 5.50f, 3.50f }, { DT_MARK, 1, 11.80f, 7.60f }, { DT_MARK, 2, 2.40f, 9.50f }, { DT_MARK, 2, 7.30f, 14.80f },
-    { DT_MARK, 2, 0.30f, 16.20f }, { DT_MARK, 2, 3.20f, 16.50f }, { DT_MARK, 0, 11.70f, 23.20f }, { DT_MARK, 2, 3.70f, 26.20f },
-    { DT_MARK, 2, 5.50f, 31.40f }, { DT_MARK, 1, 11.10f, 31.60f },
-    { DT_SWITCH, 0, 14.30f, 11.60f }, { DT_GSEAL, 0, 13.50f, 11.06f },
+    { DT_MARK, 0, 5.50f, 3.50f }, { DT_MARK, 1, 11.80f, 7.60f }, { DT_MARK, 2, 2.40f, 9.50f },
+    { DT_MARK, 2, 7.30f, 14.80f }, { DT_MARK, 2, 0.30f, 16.20f }, { DT_MARK, 2, 3.20f, 16.50f },
+    { DT_MARK, 0, 11.70f, 23.20f }, { DT_MARK, 2, 3.70f, 26.20f }, { DT_MARK, 2, 5.50f, 31.40f },
+    { DT_MARK, 1, 11.10f, 31.60f }, { DT_SWITCH, 0, 13.13f, 18.88f }, { DT_GSEAL, 0, 14.38f, 11.38f },
+    { DT_SIDEDOOR, 16, 23.38f, 17.63f }, { DT_SIDEDOOR, 17, 11.50f, 0.50f }, { DT_PLATE, 0, 11.63f, 3.63f },
+    { DT_SGOLD, IT_CHEST, 23.38f, 19.38f }, { DT_SGOLD, IT_GEMS, 20.63f, 18.63f }, { DT_SGOLD, IT_CROWN, 18.63f, 18.63f },
+    { DT_SGOLD, IT_CHALICE, 17.38f, 18.38f },
 };
 static const DrawnRoom DRAWN2_ROOM[] = {
-    { 0, 11, 2, 10, RT_OSSUARY }, { 11, 11, 4, 5, RT_KNIGHTS }, { 7, 11, 3, 9, RT_CHAPTER },   /* the west room, the map room, the exit room */
-    { 7, 28, 7, 4, RT_BURIAL }, { 5, 23, 9, 4, RT_UNDER }, { 1, 27, 5, 5, RT_UNDER },          /* the south-east room, the great hall, the lobe */
+    { 0, 11, 2, 10, RT_OSSUARY },
+    { 11, 11, 4, 5, RT_KNIGHTS },
+    { 7, 11, 3, 9, RT_CHAPTER },
+    { 7, 28, 7, 4, RT_BURIAL },
+    { 5, 23, 9, 4, RT_UNDER },
+    { 1, 27, 5, 5, RT_UNDER },
+};
+/* triggers: the kind; once, every time, a switch or timed; how long it holds, s (0 till touched again); whether its torches and doors go
+ * back with it; its thing (an index in DRAWN2_THING) or -1; its box (x0, y0, x1, y1); what it waits on, a bit a trigger; its actions;
+ * the actions as it goes back */
+static const DrawnTrig DRAWN2_TRIG[] = {
+    { TG_STEP, TT_EVERY, 0.00f, 1, 62, 0, 0, -1, -1, 0x0u, 0, 1, 1, 0 },    /* Open Back Room Exit */
+};
+/* actions: the kind; the group or the sound; a door's cell in the drawing; after how long, s; the line */
+static const DrawnAct DRAWN2_ACT[] = {
+    { TA_DOOR_OPEN, 0, 11, 4, 0.00f, NULL },
+};
+/* lights (docs/PLAN-lights.md): the style; its cell in the drawing. With any, the generator hangs and stands none of its own */
+static const DrawnLight DRAWN2_LIGHT[] = {
+    { DL_CHANDELIER, 14, 12 }, { DL_CHANDELIER, 8, 18 }, { DL_CHANDELIER, 12, 30 }, { DL_LANTERN, 0, 15 }, { DL_LANTERN, 4, 28 }, { DL_CHANDELIER, 11, 17 },
+    { DL_CHANDELIER, 9, 6 }, { DL_CHANDELIER, 8, 25 },
 };
 /* The Compass (the owner's Map 3, drawn in the World Editor as "Storage"): level 3 (docs/PLAN-mapedit.md) */
 static const char *const DRAWN3_MAP[43] = {
@@ -390,8 +411,8 @@ static const DrawnCell DRAWN3_HZCELL[] = {
 static const Drawn DRAWN[NDRAWN] = {
     { DRAWN1_MAP, 22, 32, 11, 6, 0, DRAWN1_ROOM, (int)(sizeof DRAWN1_ROOM / sizeof DRAWN1_ROOM[0]), { 5, -1, -1 },
       DRAWN1_THING, (int)(sizeof DRAWN1_THING / sizeof DRAWN1_THING[0]), 0x7D1A0001u, 1, NULL, 0 },
-    { DRAWN2_MAP, 15, 35, 15, 5, 0, DRAWN2_ROOM, (int)(sizeof DRAWN2_ROOM / sizeof DRAWN2_ROOM[0]), { 0, -1, 2 },
-      DRAWN2_THING, (int)(sizeof DRAWN2_THING / sizeof DRAWN2_THING[0]), 0x7D1A0002u, 2, NULL, 0 },
+    { DRAWN2_MAP, 25, 35, 15, 5, 0, DRAWN2_ROOM, (int)(sizeof DRAWN2_ROOM / sizeof DRAWN2_ROOM[0]), { 0, -1, 2 },
+      DRAWN2_THING, (int)(sizeof DRAWN2_THING / sizeof DRAWN2_THING[0]), 0x7D1A0002u, 2, NULL, 0, NULL, 0, DRAWN2_TRIG, 1, DRAWN2_ACT, 1, NULL, 0, NULL, 0, NULL, 0, NULL, 0, NULL, 0, DRAWN2_LIGHT, 8 },
     { DRAWN3_MAP, 32, 43, 1, 1, 1, DRAWN3_ROOM, (int)(sizeof DRAWN3_ROOM / sizeof DRAWN3_ROOM[0]), { 5, -1, 6 },   /* the Compass (the owner's Map 3) */
       DRAWN3_THING, (int)(sizeof DRAWN3_THING / sizeof DRAWN3_THING[0]), 0x7D1A0003u, 3, DRAWN3_SPAWN, (int)(sizeof DRAWN3_SPAWN / sizeof DRAWN3_SPAWN[0]), DRAWN3_TORCH, 98, DRAWN3_TRIG, 5, DRAWN3_ACT, 5, DRAWN3_RELIC, 1, DRAWN3_PICK, 1, DRAWN3_FIELD, 2, DRAWN3_HAZ, 7, DRAWN3_HZCELL, 35 },
 };
@@ -787,6 +808,54 @@ static void drawn_dead(void) {                                     /* the dead w
         m->x = x; m->y = y;
         set_rank(m, RK_I);
         m->home = G.map[m->cy][m->cx].region;
+        if (t->kind == MOB_CRAB) { m->crab = 1 + i; m->crab_x0 = x; m->crab_y0 = y; m->crab_st = 0; m->crab_k = 0.0f; }
+    }
+}
+/* the coin crab in the crypt (docs/PLAN-vermin.md, step 3): a coin on the floor till you are within three cells; then it runs the way
+ * painted for it, cell to cell, and waits at its end; reached, it is yours, as it is slain: its gold given at once */
+static void collect(Item *it);
+static void crab_gold(const Mob *m) {
+    (void)m;
+    Item g; memset(&g, 0, sizeof g); g.alive = 1; g.type = IT_COINS; g.cx = m->cx; g.cy = m->cy; collect(&g);
+    G.gold = 1.0f; G.grin_t = 1.0f;
+}
+static void update_crab(Mob *m, float dt) {
+    m->t += dt;
+    if (m->state == MS_DIE) { if (m->t > 0.75f) m->alive = 0; return; }
+    float d = hypotf(m->x - G.px, m->y - G.py);
+    if (m->crab_st == 0) {
+        if (d < 3.0f && !G.dead) { m->crab_st = 1; sfx_at(SFX_SKITTER, m->x, m->y, 0.8f);
+#ifdef CRAWL_DEBUG
+            fprintf(stderr, "EVENT crab runs at (%.1f,%.1f) t=%.2f\n", m->x, m->y, G.t);
+#endif
+        }
+    } else if (m->crab_st == 1) {                                  /* along its way: its place, then the cells painted, each cell's middle */
+        const Drawn *D = g_drawn ? drawn() : NULL;
+        float px[64], py[64];
+        int n = 0;
+        px[n] = m->crab_x0; py[n] = m->crab_y0; n++;
+        for (int k = 0; D && k < D->nstep && n < 64; k++) if (D->step[k].thing == m->crab - 1) { px[n] = (float)(D->ox + D->step[k].x) + 0.5f; py[n] = (float)(D->oy + D->step[k].y) + 0.5f; n++; }
+        float go = KINDS[MOB_CRAB].speed * 1.2f * dt;              /* cells a second: quicker than you walk, slower than you run */
+        while (go > 0.0f && m->crab_k < (float)(n - 1)) {
+            int k = (int)m->crab_k;
+            float f = m->crab_k - (float)k, len = fmaxf(0.01f, hypotf(px[k + 1] - px[k], py[k + 1] - py[k])), left = (1.0f - f) * len;
+            if (go >= left) { go -= left; m->crab_k = (float)(k + 1); } else { m->crab_k += go / len; go = 0.0f; }
+        }
+        int k = imin((int)m->crab_k, n - 1);
+        float f = k < n - 1 ? m->crab_k - (float)k : 0.0f, nx = k < n - 1 ? px[k] + (px[k + 1] - px[k]) * f : px[n - 1], ny = k < n - 1 ? py[k] + (py[k + 1] - py[k]) * f : py[n - 1];
+        if (nx != m->x || ny != m->y) m->face = atan2f(ny - m->y, nx - m->x);
+        m->x = nx; m->y = ny; m->cx = (int)nx; m->cy = (int)ny; m->anim += dt * 8.0f;
+        if (m->crab_k >= (float)(n - 1)) { m->crab_st = 2;
+#ifdef CRAWL_DEBUG
+            fprintf(stderr, "EVENT crab cornered at (%.1f,%.1f) t=%.2f\n", m->x, m->y, G.t);
+#endif
+        }
+    }
+    if (d < 0.55f && !G.dead) {                                    /* reached: yours */
+#ifdef CRAWL_DEBUG
+        fprintf(stderr, "EVENT crab caught by %s t=%.2f\n", G.player ? "player" : "autopilot", G.t);
+#endif
+        m->hp = 0.0f; kill_mob(m);
     }
 }
 /* the owner's spawn points (docs/PLAN-mapedit.md): wake 0, those filled as the level is laid; else those of wake group wake - 1, now

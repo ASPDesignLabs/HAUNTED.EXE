@@ -71,6 +71,38 @@ static void sd_blob(Frame *f, float wx, float wy, float r, int ramp, int top) {
         if (d <= r) sd_px(f, cx + x, cy + y, ramp_at(ramp, top - (int)(d / r * 6.0f)), 24);
     }
 }
+/* a slope's tile (2k): its stone only within the wedge. A floor's face carries the stone's top, its moss and dust, along the slope; a
+ * hanging one's underside is shadowed. The back wall behind what is cut away, as its open neighbours have it */
+static int sd_back_tile(int tx, int ty);
+static int sd_cut_back(int tx, int ty) {
+    static const int D[4][2] = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
+    for (int k = 0; k < 4; k++) {
+        int c = sd_tile(tx + D[k][0], ty + D[k][1]);
+        if (c == ',') { uint32_t h = (uint32_t)tx * 73856093u ^ (uint32_t)ty * 19349663u; return (h & 1) ? ST_BACK1 : ST_BACK0; }
+    }
+    return -1;
+}
+static void sd_draw_cut(Frame *f, const SdCut *cu, int ch, int tx, int ty, int sx, int sy) {
+    static uint8_t mt[STS * STS];
+    uint32_t hh = (uint32_t)(tx * 2654435761u) ^ (uint32_t)(ty * 40503u);
+    int top = ch == '%' ? ST_BRICK_TOP : ch == 'S' ? ST_SLATE_TOP : ST_STONE_TOP;
+    int body = ch == '%' ? ST_BRICK : ch == 'S' ? ST_SLATE : ST_STONE0 + (int)(hh % 3);
+    const uint8_t *tt = side_tile[top], *tb = side_tile[cu->ceil ? (sd_solid_ch(sd_tile(tx, ty - 1)) ? body : top) : body];
+    memset(mt, C_CLEAR, sizeof mt);
+    for (int x = 0; x < STS; x++) {
+        float h = sd_cut_h(cu, (float)x + 0.5f);
+        int n = (int)lroundf(h);
+        if (n <= 0) continue;
+        if (!cu->ceil) {
+            int v0 = STS - n;
+            for (int v = v0; v < STS; v++) mt[v * STS + x] = v - v0 < 3 ? tt[(v - v0) * STS + x] : tb[v * STS + x];
+        } else {
+            for (int v = 0; v < n && v < STS; v++) mt[v * STS + x] = tb[v * STS + x];
+            if (n < STS) mt[(n - 1) * STS + x] = (uint8_t)(R_STONE + 2);   /* its underside, in shadow */
+        }
+    }
+    sd_draw_tile(f, mt, sx, sy, 17, 1.0f, 0);
+}
 static int sd_back_tile(int tx, int ty) {                          /* what shows behind a tile that isn't stone */
     int l = sd_tile(tx - 1, ty), r = sd_tile(tx + 1, ty), c = sd_tile(tx, ty);
     if (c == '.') return -1;
@@ -81,9 +113,91 @@ static int sd_back_tile(int tx, int ty) {                          /* what shows
     return l == '.' || r == '.' ? -1 : ST_BACK0;
 }
 
+static uint32_t sd_hash(int a, int b, int c) { uint32_t h = (uint32_t)a * 73856093u ^ (uint32_t)b * 19349663u ^ (uint32_t)c * 83492791u; return h ^ (h >> 13); }
+/* ---- the builder's kit (side_kit.c) ---- */
+static void sd_dots(Frame *f, int x0, int y0, int w, int h, uint8_t c) {   /* a box's outline, dotted: where something will be */
+    for (int k = 0; k < w; k += 3) { sd_px(f, x0 + k, y0, c, 16); sd_px(f, x0 + k, y0 + h - 1, c, 16); }
+    for (int k = 0; k < h; k += 3) { sd_px(f, x0, y0 + k, c, 16); sd_px(f, x0 + w - 1, y0 + k, c, 16); }
+}
+static void sd_draw_kit(Frame *f, int camx, int camy) {
+    const SdLevel *L = SD.L;
+    for (int i = 0; i < L->nth; i++) {
+        const SdThing *t = &L->th[i];
+        int sx = t->x * SD_TILE - camx, sy = t->y * SD_TILE - camy, W2 = t->w * SD_TILE, H2 = t->h * SD_TILE;
+        switch (t->kind) {
+        case SDT_CHAIN:                                            /* hanging; hauled up, a coil at its top */
+            if (SD.st[i]) for (int k = 0; k < t->h; k++) sd_draw_tile(f, side_tile[ST_CLIMB], sx, sy + k * SD_TILE, 16, 1.0f, 0);
+            else for (int k = 0; k < 6; k++) sd_px(f, sx + 5 + k, sy + 2 + (k & 1), (uint8_t)(R_IRON + 10), 18);
+            break;
+        case SDT_SPRING: sd_draw_tile(f, side_tile[SD.st[i] && KT[i] < 0.15f ? ST_SPRING0 : ST_SPRING1], sx, sy, SD.st[i] ? 18 : 12, 1.0f, 0); break;
+        case SDT_CRACK:
+            if (!KBRK[i]) { for (int y = 0; y < t->h; y++) for (int x = 0; x < t->w; x++) sd_draw_tile(f, side_tile[ST_CRACK], sx + x * SD_TILE, sy + y * SD_TILE, 17, 1.0f, 0); }
+            else if (KT[i] < 1.2f)                                 /* its rubble, falling and gone */
+                for (int y = 0; y < t->h; y++) for (int x = 0; x < t->w; x++)
+                    for (int k = 0; k < 5; k++) {
+                        uint32_t r = sd_hash(x + t->x, y + t->y, k);
+                        float px = (float)(x * SD_TILE + (int)(r % 14)) + ((float)((r >> 4) % 9) - 4.0f) * KT[i] * 10.0f;
+                        float py = (float)(y * SD_TILE + (int)((r >> 8) % 14)) + 260.0f * KT[i] * KT[i];
+                        int c = R_STONE + 5 + (int)((r >> 12) % 6);
+                        for (int q = 0; q < 4; q++) sd_px(f, sx + (int)px + (q & 1), sy + (int)py + (q >> 1), (uint8_t)c, 18);
+                    }
+            break;
+        case SDT_STONE:
+            if (KUP[i]) for (int y = 0; y < t->h; y++) for (int x = 0; x < t->w; x++) sd_draw_tile(f, side_tile[t->a ? ST_STONE_B : ST_STONE_A], sx + x * SD_TILE, sy + y * SD_TILE, 17, 1.0f, 0);
+            else sd_dots(f, sx, sy, W2, H2, (uint8_t)(t->a ? R_PURPLE + 9 : R_GOLD + 6));
+            break;
+        case SDT_GHOST: {
+            if (!KUP[i]) { sd_dots(f, sx, sy, W2, H2, (uint8_t)(R_GHOST + 7)); break; }
+            float left = 9.0f;                                     /* how long it shows yet, on its clock */
+            if (t->f[0] > 0.0f) { float per = t->f[0] + t->f[1]; left = t->f[0] - fmodf(KT[i], per); }
+            int gone = left < 0.6f ? (int)((0.6f - left) / 0.6f * 8.0f) : 0;   /* the shimmer: more of it lets the dark through */
+            for (int y = 0; y < t->h; y++) for (int x = 0; x < t->w; x++)
+                for (int py = 0; py < STS; py++) for (int px = 0; px < STS; px++) {
+                    uint8_t c = side_tile[ST_GHOST][py * STS + px];
+                    if (c == C_CLEAR || (gone && (int)(sd_hash(px + x * 16, py + y * 16, (int)(SD.t * 12.0f)) % 9) < gone)) continue;
+                    sd_px(f, sx + x * SD_TILE + px, sy + y * SD_TILE + py, c, 22);
+                }
+            break;
+        }
+        case SDT_BELL: {
+            int fr = ST_BELL0;
+            if (KRING[i] > 0.0f) fr = sinf(KRING[i] * 18.0f) > 0.0f ? ST_BELL1 : ST_BELL2;
+            sd_draw_tile(f, side_tile[fr], sx, sy, 20, 1.0f, 0);
+            break;
+        }
+        case SDT_PRESS: {                                          /* its chains up to the slot's top, its head; dust before it comes down */
+            int shake = KPH[i] == 1 ? (((int)(SD.t * 40.0f)) & 1 ? 1 : -1) : 0, hy = sy + (int)KY[i];
+            for (int y = sy; y < hy; y += SD_TILE) {
+                int cut = hy - y < SD_TILE ? SD_TILE - (hy - y) : 0;
+                sd_draw_tile(f, side_tile[ST_CHAIN], sx + 0, y - cut, 14, 1.0f, 0);
+                sd_draw_tile(f, side_tile[ST_CHAIN], sx + W2 - SD_TILE, y - cut, 14, 1.0f, 0);
+            }
+            for (int x = 0; x < t->w; x++) sd_draw_tile(f, side_tile[ST_PRESS], sx + x * SD_TILE + shake, hy, 17, 1.0f, 0);
+            if (KPH[i] == 1)
+                for (int k = 0; k < 8; k++) {
+                    uint32_t r = sd_hash(i, k, 7);
+                    float fall = fmodf(KT[i] * 3.0f + (float)(r % 100) / 100.0f, 1.0f);
+                    sd_px(f, sx + (int)(r % (uint32_t)W2), hy + SD_TILE + (int)(fall * (float)(H2 - (int)KY[i] - SD_TILE)), (uint8_t)(R_STONE + 10), 20);
+                }
+            break;
+        }
+        case SDT_TOMB: {
+            int tx = (int)floorf(KTX[i]) - camx, ty = (int)floorf(KTY[i]) - SD_TILE - camy;
+            sd_draw_tile(f, side_tile[ST_TOMB_L], tx, ty, 17, 1.0f, 0); sd_draw_tile(f, side_tile[ST_TOMB_R], tx + SD_TILE, ty, 17, 1.0f, 0);
+            break;
+        }
+        case SDT_BELT: {
+            int fr = ((int)floorf(KRUN[i] / 4.0f) % 4 + 4) % 4;
+            for (int x = 0; x < t->w; x++) sd_draw_tile(f, side_tile[ST_BELT0 + fr], sx + x * SD_TILE, sy, SD.st[i] ? 17 : 13, 1.0f, 0);
+            break;
+        }
+        default: break;
+        }
+    }
+}
+
 /* ---- the works (side_works.c) ---- */
 static int sd_el_ramp(int el) { return el == EL_FIRE ? R_FLAME : el == EL_FROST ? R_GHOST : el == EL_LIGHT ? R_GLOW : el == EL_POISON ? R_MOSS : el == EL_SPIRIT ? R_PURPLE : R_BONE; }
-static uint32_t sd_hash(int a, int b, int c) { uint32_t h = (uint32_t)a * 73856093u ^ (uint32_t)b * 19349663u ^ (uint32_t)c * 83492791u; return h ^ (h >> 13); }
 static void sd_draw_fx(Frame *f, int camx, int camy);
 static void sd_draw_works(Frame *f, int camx, int camy) {
     const SdLevel *L = SD.L;
@@ -409,6 +523,161 @@ static void sd_snow(Frame *f, const SdThing *t, int camx, int camy) {
                 }
             }
 }
+/* ---- the panels (2j, the owner, 28 November): the crypt's bar is not drawn in a passage; nothing is boxed, all of it floats over the
+ * play, each word with a shadow and each picture with a dark edge round it, so it reads on any wall. Top left, the caster: the class over a
+ * portrait (the passage's own figure, doubled), its lives, spell and gold beside it, and under it health (red, what was just lost a
+ * darker red behind), spirit, and experience (purple, filling yellow), thickest to thinnest. Top right, mirrored, the creature looked at,
+ * striking or struck: its name, its picture's head, its health. Made a third smaller at the owner's word: its own small type. ---- */
+#define SDH_Y 2
+#define SDH_W 78
+#define SDH_H 44
+#define SDH_P 18                                                   /* a portrait's square */
+/* the panels' type: capitals, figures and a few marks, 4 by 5 in a 5 pixel cell */
+static const char SDH_FCH[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$-':.,";
+static const char *const SDH_FONT[][5] = {
+    { "....", "....", "....", "....", "...." },
+    { ".##.", "#..#", "####", "#..#", "#..#" }, { "###.", "#..#", "###.", "#..#", "###." }, { ".###", "#...", "#...", "#...", ".###" },
+    { "###.", "#..#", "#..#", "#..#", "###." }, { "####", "#...", "###.", "#...", "####" }, { "####", "#...", "###.", "#...", "#..." },
+    { ".###", "#...", "#.##", "#..#", ".###" }, { "#..#", "#..#", "####", "#..#", "#..#" }, { "###.", ".#..", ".#..", ".#..", "###." },
+    { "..##", "...#", "...#", "#..#", ".##." }, { "#..#", "#.#.", "##..", "#.#.", "#..#" }, { "#...", "#...", "#...", "#...", "####" },
+    { "#..#", "####", "####", "#..#", "#..#" }, { "#..#", "##.#", "#.##", "#..#", "#..#" }, { ".##.", "#..#", "#..#", "#..#", ".##." },
+    { "###.", "#..#", "###.", "#...", "#..." }, { ".##.", "#..#", "#..#", "#.#.", ".#.#" }, { "###.", "#..#", "###.", "#.#.", "#..#" },
+    { ".###", "#...", ".##.", "...#", "###." }, { "###.", ".#..", ".#..", ".#..", ".#.." }, { "#..#", "#..#", "#..#", "#..#", ".##." },
+    { "#..#", "#..#", "#..#", ".##.", ".##." }, { "#..#", "#..#", "####", "####", "#..#" }, { "#..#", "#..#", ".##.", "#..#", "#..#" },
+    { "#.#.", "#.#.", ".#..", ".#..", ".#.." }, { "####", "..#.", ".#..", "#...", "####" },
+    { ".##.", "#..#", "#..#", "#..#", ".##." }, { ".#..", "##..", ".#..", ".#..", "###." }, { "###.", "...#", ".##.", "#...", "####" },
+    { "###.", "...#", ".##.", "...#", "###." }, { "#..#", "#..#", "####", "...#", "...#" }, { "####", "#...", "###.", "...#", "###." },
+    { ".##.", "#...", "###.", "#..#", ".##." }, { "####", "...#", "..#.", ".#..", ".#.." }, { ".##.", "#..#", ".##.", "#..#", ".##." },
+    { ".##.", "#..#", ".###", "...#", ".##." }, { ".###", "##..", ".##.", "..##", "###." }, { "....", "....", "###.", "....", "...." },
+    { ".#..", ".#..", "....", "....", "...." }, { "....", ".#..", "....", ".#..", "...." }, { "....", "....", "....", "....", ".#.." },
+    { "....", "....", "....", ".#..", "#..." },
+};
+_Static_assert(sizeof SDH_FONT / sizeof SDH_FONT[0] == sizeof SDH_FCH - 1, "a glyph for each of the panels' letters");
+static int sd_htext_w(const char *s) { int n = (int)strlen(s); return n ? n * 5 - 1 : 0; }
+static void sd_htext(Frame *f, int x, int y, const char *s, uint8_t c) {   /* in the small type, a shadow under it */
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; s[i]; i++) {
+            const char *q = strchr(SDH_FCH, toupper((unsigned char)s[i]));
+            if (!q) continue;
+            const char *const *g = SDH_FONT[q - SDH_FCH];
+            for (int r = 0; r < 5; r++) for (int k = 0; k < 4; k++)
+                if (g[r][k] == '#') gfx_px(f, x + i * 5 + k + (pass ? 0 : 1), y + r + (pass ? 0 : 1), pass ? c : 0);
+        }
+}
+static uint8_t sd_pbuf[SDH_P * SDH_P];                             /* a portrait drawn here first, then edged in black over the play */
+static void sd_pflush(Frame *f, int x, int y) {
+    for (int j = -1; j <= SDH_P; j++)
+        for (int i = -1; i <= SDH_P; i++) {
+            #define PB(a, b) ((a) >= 0 && (b) >= 0 && (a) < SDH_P && (b) < SDH_P ? sd_pbuf[(b) * SDH_P + (a)] : (uint8_t)C_CLEAR)
+            uint8_t c = PB(i, j);
+            if (c != C_CLEAR) { gfx_px(f, x + i, y + j, c); continue; }
+            if (PB(i - 1, j) != C_CLEAR || PB(i + 1, j) != C_CLEAR || PB(i, j - 1) != C_CLEAR || PB(i, j + 1) != C_CLEAR) gfx_px(f, x + i, y + j, 0);
+            #undef PB
+        }
+}
+static void sd_bar(Frame *f, int x, int y, int w, int h, float k, float lag, int fill, int fill_top, uint8_t lagc, uint8_t empty, int right) {
+    gfx_rect(f, x - 1, y - 1, w + 2, h + 2, 0);
+    int n = (int)(clampf(k, 0.0f, 1.0f) * (float)w + 0.5f), nl = (int)(clampf(lag, 0.0f, 1.0f) * (float)w + 0.5f);
+    for (int i = 0; i < w; i++) {
+        int at = right ? w - 1 - i : i;                            /* mirrored: it empties toward the left edge */
+        for (int j = 0; j < h; j++) {
+            uint8_t c = at < n ? ramp_at(fill, fill_top - (j == 0 && h > 1 ? -2 : j == h - 1 && h > 2 ? 3 : 0)) : at < nl ? lagc : empty;
+            gfx_px(f, x + i, y + j, c);
+        }
+    }
+}
+static void sd_portrait_fig(Frame *f, int x, int y, int fr) {      /* the caster's head and shoulders from its frame, doubled */
+    memset(sd_pbuf, C_CLEAR, sizeof sd_pbuf);
+    const uint8_t *p = side_fig[clampi(fr, 0, NSF - 1)];
+    int y0 = SF_H, sx = 0, n = 0;
+    for (int r = 0; r < SF_H && y0 == SF_H; r++) for (int c = 0; c < SF_W; c++) if (p[r * SF_W + c] != C_CLEAR) { y0 = r; break; }
+    for (int r = y0; r < y0 + 4 && r < SF_H; r++) for (int c = 0; c < SF_W; c++) if (p[r * SF_W + c] != C_CLEAR) { sx += c; n++; }
+    int cx = n ? sx / n : SF_W / 2, s = (SDH_P - 2) / 2, c0 = cx - s / 2, r0 = y0;
+    for (int r = 0; r < s; r++)
+        for (int c = 0; c < s; c++) {
+            int u = c0 + c, v = r0 + r;
+            if (u < 0 || v < 0 || u >= SF_W || v >= SF_H || p[v * SF_W + u] == C_CLEAR) continue;
+            for (int k = 0; k < 4; k++) sd_pbuf[(1 + r * 2 + (k >> 1)) * SDH_P + 1 + c * 2 + (k & 1)] = p[v * SF_W + u];
+        }
+    sd_pflush(f, x, y);
+}
+static void sd_portrait_spr(Frame *f, int x, int y, int spr, int flip) {   /* a creature's head from its picture: a square of it 22 across
+                                                                      (twice the passage's scale) drawn 16 across, facing the caster */
+    const int s = 22, o = SDH_P - 2;
+    int y0 = TS, sx = 0, n = 0;
+    memset(sd_pbuf, C_CLEAR, sizeof sd_pbuf);
+    for (int r = 0; r < TS && y0 == TS; r++) for (int c = 0; c < TS; c++) if (crawl_spr[spr][c * TS + r] != C_CLEAR) { y0 = r; break; }
+    for (int r = y0; r < y0 + 6 && r < TS; r++) for (int c = 0; c < TS; c++) if (crawl_spr[spr][c * TS + r] != C_CLEAR) { sx += c; n++; }
+    int cx = n ? sx / n : TS / 2, c0 = cx - s / 2, r0 = imin(y0 - 1, TS - s);
+    for (int r = 0; r < o; r++)
+        for (int c = 0; c < o; c++) {
+            int u = c0 + (c * s + s / 2) / o, v = r0 + (r * s + s / 2) / o;
+            if (u < 0 || v < 0 || u >= TS || v >= TS) continue;
+            uint8_t px = crawl_spr[spr][u * TS + v];
+            if (px != C_CLEAR) sd_pbuf[(1 + r) * SDH_P + 1 + (flip ? o - 1 - c : c)] = px;
+        }
+    sd_pflush(f, x, y);
+}
+static void sd_lamp(Frame *f, int x, int y, int lit) {             /* a life: the passage's lamp at a third of its size, cold when lost */
+    const uint8_t *t = side_tile[ST_LIFE];
+    for (int r = 0; r < 5; r++)
+        for (int c = 0; c < 4; c++) {
+            uint8_t px = C_CLEAR;
+            for (int k = 0; k < 9 && px == C_CLEAR; k++) px = t[(2 + r * 3 - (r == 4) + k / 3) * STS + 2 + c * 3 + k % 3];
+            if (px == C_CLEAR) continue;
+            if (!lit) { if (IS_FULLBRIGHT(px)) continue; px = (uint8_t)(R_STONE + 7); }
+            gfx_px(f, x + c + 1, y + r + 1, 0); gfx_px(f, x + c, y + r, px);
+        }
+}
+static void sd_glyph5(Frame *f, int x, int y, int e) {             /* an element's glyph, 7 by 7, drawn 5 by 5 */
+    static const int K[5] = { 0, 2, 3, 4, 6 };
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < 5; r++) for (int c = 0; c < 5; c++) {
+            char ch = ELEM_GLYPH[e][K[r]][K[c]];
+            if (ch == '#' || ch == 'o') gfx_px(f, x + c + !pass, y + r + !pass, pass ? ramp_at(ELEM_RAMP[e], ch == 'o' ? 15 : 11) : 0);
+        }
+}
+static void sd_hud(Frame *f) {
+    int x = 3, y = SDH_Y;
+    {                                                              /* the class, over the portrait */
+        int e = RUN.cls >= 1 && RUN.cls <= NELEM ? RUN.cls - 1 : -1;
+        sd_htext(f, x, y + 1, e >= 0 ? CLASS_SHORT[e] : "NO CLASS YET", e >= 0 ? ramp_at(ELEM_RAMP[e], 14) : (uint8_t)(R_BONE + 13));
+    }
+    int px = x, py = y + 9;
+    sd_portrait_fig(f, px, py, SD.hurt_t > 0.0f || SD.dying ? SF_HURT : SF_IDLE0);
+    int bx = px + SDH_P + 3;                                       /* beside it: the lives, the spell in hand, the gold and the keys */
+    for (int k = 0; k < SD_LIVES; k++) sd_lamp(f, bx + k * 6, py + 1, k < sd_lives());
+    {
+        int sp = clampi(G.spell, 0, NATK - 1), el = ATK_ELEM[sp];
+        char t[16];
+        if (sp == AT_BFS) snprintf(t, sizeof t, "BFS -%d", bfs_cost(RUN.gear.atk[AT_BFS])); else snprintf(t, sizeof t, "RANK %d", imax(RUN.gear.atk[sp], 1));
+        if (el >= 0) sd_glyph5(f, bx, py + 7, el);
+        sd_htext(f, bx + (el >= 0 ? 7 : 0), py + 7, t, ramp_at(gear_color(GK_ATK, sp), 13));
+    }
+    {
+        char t[16];
+        snprintf(t, sizeof t, "$%d", RUN.treasure);
+        sd_htext(f, bx, py + 13, t, R_GOLD + 12);
+        int kx = bx + sd_htext_w(t) + 3;
+        for (int c = 0; c < NKEYS; c++) if (G.has_key[c]) { key_icon(f, kx, py + 13, c); kx += 9; }
+    }
+    int bw = SDH_W - 4, by = py + SDH_P + 3;                       /* health, spirit, experience: thickest to thinnest */
+    float hp = G.max_hp > 0 ? (float)G.hp / (float)G.max_hp : 0.0f;
+    sd_bar(f, x + 1, by, bw, 4, hp, SD.hp_lag, R_BLOOD, 12, (uint8_t)(R_BLOOD + 5), (uint8_t)(R_STONE + 2), 0);
+    int cap = vessel(), full = RUN.souls >= cap;
+    sd_bar(f, x + 1, by + 6, bw, 3, cap > 0 ? spirit() / (float)cap : 0.0f, 0.0f, full ? R_GOLD : R_GLOW, full ? 11 : 10, 0, (uint8_t)(R_STONE + 2), 0);
+    int reach = atone_reach(), lo = atone_need(reach), hi = atone_need(reach + 1);
+    sd_bar(f, x + 1, by + 11, bw, 2, hi > lo ? (float)(RUN.xp - lo) / (float)(hi - lo) : 0.0f, 0.0f, R_GOLD, 11, 0, (uint8_t)(R_PURPLE + 7), 0);
+    if (SD.foe_t <= 0.0f || SD.foe < 0 || SD.foe >= SD_MOBS) return;
+    const SdMob *m = &SD.mob[SD.foe];                              /* the creature, mirrored at the top right */
+    const char *nm = KINDS[m->kind].name;
+    int w = imax(SDH_W, sd_htext_w(nm) + 2), ex = W - 3 - w;
+    sd_htext(f, ex + w - sd_htext_w(nm), y + 1, nm, m->rank > 0 ? ramp_at(KINDS[m->kind].family >= 0 ? R_BLOOD : R_BONE, 12) : (uint8_t)(R_BONE + 13));
+    sd_portrait_spr(f, ex + w - SDH_P, py, sd_mob_spr(m), 1);
+    float k = m->alive && m->state != SDM_DIE && m->maxhp > 0.0f ? fmaxf(0.0f, m->hp / m->maxhp) : 0.0f;
+    sd_bar(f, ex + w - 1 - bw, by, bw, 4, k, SD.foe_lag, R_BLOOD, 12, (uint8_t)(R_BLOOD + 5), (uint8_t)(R_STONE + 2), 1);
+}
+
 static void sd_render(Frame *f) {
     const SdLevel *L = SD.L;
     int camx = (int)floorf(SD.camx), camy = (int)floorf(SD.camy);
@@ -442,8 +711,8 @@ static void sd_render(Frame *f) {
     /* the back wall, and behind the doorways */
     for (int ty = ty0; ty <= ty1; ty++)
         for (int tx = tx0; tx <= tx1; tx++) {
-            if (sd_solid_ch(sd_tile(tx, ty))) continue;
-            int b = sd_back_tile(tx, ty);
+            if (sd_solid_ch(sd_tile(tx, ty)) && !sd_cut_at(tx, ty)) continue;
+            int b = sd_cut_at(tx, ty) ? sd_cut_back(tx, ty) : sd_back_tile(tx, ty);
             if (b >= 0) sd_draw_tile(f, side_tile[b], tx * SD_TILE - camx, ty * SD_TILE - camy, 8, 0.7f, 0);
         }
     for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_SNOW) sd_snow(f, &L->th[i], camx, camy);   /* Christmas's snow: behind all that stands */
@@ -495,12 +764,28 @@ static void sd_render(Frame *f) {
         for (int tx = tx0; tx <= tx1; tx++) {
             int ch = sd_tile(tx, ty), t = -1;
             uint32_t h = (uint32_t)(tx * 2654435761u) ^ (uint32_t)(ty * 40503u);
+            const SdCut *cu = sd_cut_at(tx, ty);
+            if (cu) { sd_draw_cut(f, cu, ch, tx, ty, tx * SD_TILE - camx, ty * SD_TILE - camy); continue; }   /* a slope (2k) */
             switch (ch) {
             case '#': t = !sd_solid_ch(sd_tile(tx, ty - 1)) ? ST_STONE_TOP : ST_STONE0 + (int)(h % 3); break;
             case '%': t = !sd_solid_ch(sd_tile(tx, ty - 1)) ? ST_BRICK_TOP : ST_BRICK; break;
             case '=': t = ST_LEDGE; break;
             case '^': t = ST_SPIKES; break;
+            case 'v': t = ST_SPIKES_DN; break;                     /* (2l) */
+            case '<': t = ST_SPIKES_L; break;
+            case '>': t = ST_SPIKES_R; break;
+            case '*': t = ST_SPIKEBLOCK; break;
             case '~': t = sd_tile(tx, ty - 1) == '~' ? ST_WATER_DEEP : ST_WATER0 + ((int)(SD.t * 6.0f) + tx) % 4; break;
+            case 'S': t = !sd_solid_ch(sd_tile(tx, ty - 1)) ? ST_SLATE_TOP : ST_SLATE; break;
+            case 'W':                                              /* a cobweb: whole, burning, or gone */
+                if (tx < 0 || ty < 0 || tx >= L->w || ty >= L->h || KWEB[ty][tx] == 2) break;
+                t = ST_WEB;
+                if (KWEB[ty][tx] == 1)
+                    for (int k = 0; k < 10; k++) {
+                        uint32_t r = sd_hash(tx, ty, k + (int)(SD.t * 20.0f));
+                        sd_px(f, tx * SD_TILE - camx + (int)(r % 16), ty * SD_TILE - camy + (int)((r >> 4) % 16), (uint8_t)(R_FLAME + 6 + (int)((r >> 8) % 10)), 31);
+                    }
+                break;
             default: break;
             }
             if (t >= 0) {
@@ -529,6 +814,7 @@ static void sd_render(Frame *f) {
             }
     }
     sd_draw_works(f, camx, camy);                                  /* water running, gates, plates, the traps */
+    sd_draw_kit(f, camx, camy);                                    /* the builder's kit (side_kit.c) */
     /* the falling blocks, shaking and falling */
     for (int i = 0; i < L->nth; i++) {
         const SdThing *t = &L->th[i];
@@ -577,6 +863,20 @@ static void sd_render(Frame *f) {
         default: break;
         }
     }
+    /* vermin (side_vermin.c): a tile each, turned to its stone */
+    for (int i = 0; i < SD_VERM; i++) {
+        const SdVerm *v = &VRM[i];
+        if (!v->alive || (v->state == 2 && ((int)(v->die_t * 16.0f) & 1))) continue;
+        int tile, rot, flip, ox, oy;
+        verm_pose(v, &tile, &rot, &flip, &ox, &oy);
+        int light = sd_lit((float)(ox + 8), (float)(oy + 8), 18, 1.0f);
+        for (int w = 0; w < STS; w++) for (int u = 0; u < STS; u++) {
+            uint8_t c = crawl_xmas && (tile == ST_RAT0 || tile == ST_RAT1) ? side_rathat[tile - ST_RAT0][w * STS + u] : side_tile[tile][w * STS + u];   /* Christmas: its hat */
+            if (c == C_CLEAR) continue;
+            int x, y; verm_map(rot, flip, u, w, &x, &y);
+            sd_px(f, ox + x - camx, oy + y - camy + (v->state == 2 ? (int)(v->die_t * 10.0f) : 0), c, light);
+        }
+    }
     /* the dead: their bestiary pictures from the side, until their own are drawn (step 13); what strikes them strikes these pixels
      * (side_dead.c's masks). A warning shows: the last of it a white flash, a thrower's bone held up, a skull's fire in its mouth */
     for (int i = 0; i < SD_MOBS; i++) {
@@ -587,6 +887,11 @@ static void sd_render(Frame *f) {
         int warn = m->state != SDM_DIE && m->act == SA_WIND && m->act_t > m->wind - 0.16f && ((int)(m->act_t * 30.0f) & 1);
         if (m->way == SW_DROP && m->state != SDM_DIE)              /* the spider's thread, up to where it is tied */
             for (int y = (int)m->aim_y; y < (int)sd_mob_top(m) + 2; y++) sd_px(f, (int)m->x - camx, y - camy, R_BONE + 9, light);
+        if (m->way == SW_LEECH && m->act == SA_HIDE) continue;     /* under the poison: nothing shows (its rings, below) */
+        if (m->way == SW_LEECH && m->act == SA_WIND) {             /* bubbles rising where it waits */
+            for (int k = 0; k < 6; k++) { uint32_t r = sd_hash(i, k, (int)(SD.t * 12.0f)); sd_px(f, (int)m->x - camx - 5 + (int)(r % 11), (int)m->home_y - camy - (int)((r >> 4) % 4), (uint8_t)(R_MOSS + 12), 24); }
+            continue;
+        }
         sd_draw_spr(f, sd_mob_spr(m), (int)m->x - camx, (int)m->y - camy + sink, m->face < 0, light, m->hurt_t > 0.1f || warn);
         if (crawl_xmas && m->state != SDM_DIE && (m->kind == MOB_SKEL || m->kind == MOB_SHIELD || m->kind == MOB_KNIGHT || m->kind == MOB_RAT)) {   /* Christmas: its hat */
             int sp = sd_mob_spr(m);
@@ -682,28 +987,13 @@ static void sd_render(Frame *f) {
             }
         }
     }
-    for (int k = 0, n = 0; k < NPW; k++) {                         /* their time left, top right: the icon and a bar running down */
+    sd_hud(f);                                                     /* the panels, over the view (2j) */
+    for (int k = 0, n = 0; k < NPW; k++) {                         /* the powerups' time left, under the left panel: the icon and a bar running down */
         if (FX.pw[k] <= 0.0f) continue;
-        int cx = W - 14 - n * 26, cy = 10;
+        int cx = 14 + n * 26, cy = SDH_Y + SDH_H + 12;
         sd_draw_power(f, k, cx, cy, 1.0f);
         int bw = (int)(18.0f * FX.pw[k] / fmaxf(FX.pw_full[k], 0.1f));
         for (int x = 0; x < 18; x++) f->pix[(cy + 9) * W + cx - 9 + x] = x < bw ? (uint8_t)(k == PW_RAPID ? R_GOLD + 13 : k == PW_MIGHT ? R_FLAME + 12 : R_GHOST + 13) : (uint8_t)(R_STONE + 4);
         n++;
     }
-    /* the lives, top left: a lamp each, the lost ones cold */
-    for (int k = 0; k < SD_LIVES; k++) {
-        const uint8_t *t = side_tile[ST_LIFE];
-        for (int y = 2; y < STS; y++) for (int x = 2; x < 14; x++) {
-            uint8_t c = t[y * STS + x];
-            if (c == C_CLEAR) continue;
-            if (k >= sd_lives()) c = IS_FULLBRIGHT(c) ? C_CLEAR : (uint8_t)(R_STONE + 5);
-            if (c != C_CLEAR) f->pix[(y + 1) * W + 4 + k * 13 + x - 2] = c;
-        }
-    }
-    if (SD.in_t < 3.0f) {                                          /* its name, as you come in */
-        int w = gfx_text_width(L->name, 1);
-        gfx_text8(f, (W - w) / 2 + 1, 13, L->name, 0, 1);
-        gfx_text8(f, (W - w) / 2, 12, L->name, R_GOLD + 11, 1);
-    }
-    for (int y = SD_VIEW_H; y < H; y++) memset(f->pix + y * W, 0, W);   /* under the bar */
 }
