@@ -98,6 +98,9 @@ int8_t crawl_glint[NSPR][2];
 #include "parts/lights_events.c"
 
 /* The ambushes' signs; the pool; treasure (coins, the chalice, gems, the crown, the chest), the phial, the soul urn, the ring; props_level; footprints measured; crawl_art_level */
+/* Christmas (docs/PLAN-christmas.md): the wreaths for the wall torches */
+#include "parts/christmas.c"
+
 #include "parts/treasure.c"
 
 /* Each run's own look begins: the course grid; the Crypts' materials, blends, what stands on their walls, floors, ceilings, doors and keys */

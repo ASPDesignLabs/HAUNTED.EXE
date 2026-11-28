@@ -392,7 +392,11 @@ static void sd_render(Frame *f) {
             sd_draw_tile(f, side_tile[goal ? ST_GOAL_B : ST_DOOR_B], sx, sy, 20, 1.0f, 0);
             break;
         }
-        case SDT_TORCH: sd_draw_tile(f, side_tile[ST_TORCH0 + (int)(SD.t * 9.0f + (float)i) % 3], sx, sy, 24, 0.0f, 0); break;
+        case SDT_TORCH: {
+            int fr = (int)(SD.t * 9.0f + (float)i) % 3;
+            sd_draw_tile(f, crawl_xmas ? side_wreath[XMAS_KIND(t->x, t->y)][fr] : side_tile[ST_TORCH0 + fr], sx, sy, 24, 0.0f, 0);   /* Christmas: a wreath */
+            break;
+        }
         case SDT_SWITCH:
             sd_draw_tile(f, side_tile[SD.thrown[i] ? ST_SWITCH1 : ST_SWITCH0], sx, sy, 18, 1.0f, 0);
             if (t->f[0] > 0.0f) {                                  /* a timed one: its dial, a ring of marks going out as it runs */

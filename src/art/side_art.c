@@ -8,6 +8,7 @@
 #include <string.h>
 
 uint8_t side_tile[NST][STS * STS];
+uint8_t side_wreath[4][3][STS * STS];
 uint8_t side_fig[NSF][SF_W * SF_H];
 uint8_t side_fig_part[NSF][SF_W * SF_H];
 const char *const SIDE_FRAME_NAME[NSF] = {
@@ -502,6 +503,7 @@ void side_art_init(void) {
     for (int k = 0; k < 3; k++) key(side_tile[ST_KEY0 + k], k);
     life(side_tile[ST_LIFE]);
     for (int f = 0; f < 3; f++) torch(side_tile[ST_TORCH0 + f], f);
+    for (int k = 0; k < 4; k++) for (int f = 0; f < 3; f++) crawl_xmas_wreath(side_wreath[k][f], STS, STS, 0.42f, 8.0f, 8.5f, k, 0, f);   /* as the owner's sheet */
     chain(side_tile[ST_CHAIN]);
     make_figure();
 }

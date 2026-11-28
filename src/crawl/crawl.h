@@ -79,6 +79,10 @@ enum {
     T_PLATE, T_PLATE_DOWN,                        /* an event's pressure plate (docs/PLAN-events.md, the owner's sheet): up, and pressed; laid
                                                      over the cell's own floor (C_CLEAR where it shows) */
     T_BARRED, T_UNBARRED,                         /* a drawn level's barred door (B): the run's own door (T_RDOOR) barred, and unbarred */
+    T_XSTONE,                                     /* Christmas (docs/PLAN-christmas.md): the stone a plain torch wall's wreath hangs on */
+    T_WREATH,                                     /* the wreaths for the wall torches: four kinds, three frames lit, as overlays */
+    T_WREATH_UL = T_WREATH + 12,                  /* and each as an event leaves a torch: guttering (two frames), snuffed, cold (UL_*) */
+    T_WREATH_LAST = T_WREATH_UL + 15,
     NTEX
 };
 _Static_assert(NTEX <= 256, "a face's overlay (Cell.fover) is a byte");
@@ -466,6 +470,8 @@ void crawl_art_init(void);                      /* builds everything once */
 /* Christmas (docs/PLAN-christmas.md): on through December, or as the title's HELP sets it. The one flag the art and the game
  * read; set by the game (xmas_refresh), never saved in a grave. */
 extern int crawl_xmas;
+#define XMAS_KIND(mx, my) ((int)(((uint32_t)(mx) * 374761393u + (uint32_t)(my) * 668265263u) >> 13 & 3))   /* a sconce's wreath, at random by its place */
+void crawl_xmas_wreath(uint8_t *buf, int w, int h, float s, float cx, float cy, int kind, int st, int frame);   /* a wreath into any row-major canvas: st 0 lit .. 3 cold */
 void crawl_art_level(int level);                /* that level's palette, ruin and rot (call after init) */
 enum { PT_NONE, PT_BACKROOMS, PT_SEVERANCE };   /* a pocket's theme */
 void crawl_art_theme(int theme, int level);     /* the palette inside a pocket of that theme, or the level's again */

@@ -66,6 +66,25 @@ roof of lead with a gold cross), ties (ribbon, an iron chain with a gold padlock
 pressed with a skull, a dark rose, a bone skull charm), papers (damask's quatrefoils, bats, a cobweb, little skulls, mourning
 black), and a cobweb strung down the chest's heap. Every pile keeps some gold for the twinkle.
 
+## Step 3, the art in the game (two parts)
+
+At the owner's word in two parts: **part 1** the pictures only (the wreaths, the presents, the snowed tops and ledges, the hats and
+their fall), none of it changing how the game plays; **part 2** the things placed (the falling-snow layers, the trees), in the
+World Editor, the trees in the generator too.
+
+**The wreaths (part 1, built).** `src/art/parts/christmas.c` draws them (`crawl_xmas_wreath`, from the mock-up's code moved
+whole; `tools/wreathmock.c` now draws the approved sheet from it, the same to the pixel). `crawl_art_init` keeps the crypt's as
+textures at the end of the list: `T_WREATH` (four kinds, three frames), `T_WREATH_UL` (each as an event leaves a torch),
+`T_XSTONE` (the plain torch's stone bare, made and aged each level as the torch is). Nothing of the game's own changes: at the
+moment of drawing, with `crawl_xmas`, a torch's picture becomes its wreath (`xmas_over` in `draw/floor.c`, used by
+`draw/walls.c`): the run's own light on a face, the plain torch wall (its wreath on `T_XSTONE`) and the events' dying states;
+the kind is `XMAS_KIND(x, y)`, at random by the cell. The three-left ghost-light takes the wreaths too; the title's torches and
+the side passages' (`side_wreath`, the approved 16-pixel tiles) are wreaths. Every rule that reads a torch (the spiders' way round
+it, the generator, the light) reads it as before. Tested in the harness: the dream's log, switch off, the same as the build
+before on seeds 3 and 11 (600 s) but the time-taken lines; switch on, the same but the line saying it is on and the dream's
+average picture level (16.8% for 16.9%: the wreaths are a little darker than the flames); frames of each run and a passage
+(`media/sheets/christmas/game_wreaths.png`); the sanitizers clean with it on, in the crypt and a passage.
+
 ## The snow (step 2, a sheet)
 
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
@@ -135,3 +154,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the snow approved ("The above art looks incredible"): both layers, the ledges snowed. Every sheet of step 2 is
   approved: trees III and IV, the hats, the wreaths (at random), the presents, the snow. Next: step 3, the art in the game behind
   the switch, awaiting the owner's go-ahead on its order.
+- 28 November 2026: step 3 in two parts (the owner). Part 1 begun: the wreaths in the game, harness only. Next: the presents.

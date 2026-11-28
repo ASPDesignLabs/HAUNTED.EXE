@@ -60,6 +60,8 @@ static void render_walls(Frame *f, float dx, float dy, float plx, float ply, flo
                                            : T_FEAT + F1_TORCH + torch_frame(mx, my, tframe);
                 }
                 if (tex == T_TORCH0) tex = T_TORCH0 + torch_frame(mx, my, tframe);
+                if (crawl_xmas && tex >= T_TORCH0 && tex <= T_TORCH2 && over < 0) { over = T_FEAT + F1_TORCH + (tex - T_TORCH0); tex = T_XSTONE; }   /* Christmas: a wreath on the stone */
+                over = xmas_over(over, mx, my);
                 if (tex == T_EXIT0) tex = boss_sealed() ? T_GATE : G.exit_open > 0.3f ? T_EXIT_OPEN : T_EXIT0 + ((int)(G.t * 2.5) & 1);   /* barred while a boss lives */
                 if (tex == T_VISPORT0) tex = T_VISPORT0 + (PK.vis_used[PK.chain] ? 0 : ((int)(G.t * 5.0) & 3));
                 if (tex == T_PORTAL0) tex = T_PORTAL0 + ((int)(G.t * 3.0) & 3);   /* the Accursed Portal, turning */

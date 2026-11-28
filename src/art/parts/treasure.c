@@ -613,11 +613,12 @@ void crawl_art_level(int level) {
     gen_niche(T_NICHE, 11);
     gen_banner(T_BANNER, 11);
     for (int f = 0; f < 3; f++) gen_torch(T_TORCH0 + f, f, 11);
+    gen_stone(T_XSTONE, R_STONE, 11);                              /* Christmas: the torch's stone, bare, aged as it is */
     gen_jamb(T_JAMB, 79);
     gen_passage(T_PASSAGE, crawl_set(level) < 2);
-    static const int DECAYS[] = { T_STONE, T_RUBBLE, T_SKULLS, T_BRICK, T_MOSS, T_NICHE, T_BANNER, T_TORCH0, T_TORCH1, T_TORCH2, T_JAMB };
+    static const int DECAYS[] = { T_STONE, T_RUBBLE, T_SKULLS, T_BRICK, T_MOSS, T_NICHE, T_BANNER, T_TORCH0, T_TORCH1, T_TORCH2, T_JAMB, T_XSTONE };
     for (int i = 0; i < (int)(sizeof DECAYS / sizeof DECAYS[0]); i++)
-        decay_tex(DECAYS[i], dk, (uint32_t)(DECAYS[i] >= T_TORCH0 && DECAYS[i] <= T_TORCH2 ? 900 : 900 + DECAYS[i] * 13 + level * 31));
+        decay_tex(DECAYS[i], dk, (uint32_t)((DECAYS[i] >= T_TORCH0 && DECAYS[i] <= T_TORCH2) || DECAYS[i] == T_XSTONE ? 900 : 900 + DECAYS[i] * 13 + level * 31));
     spr_skeleton(SP_SKEL_A, 1.0f, 0.0f, 3, 0);
     spr_skeleton(SP_SKEL_B, -1.0f, 0.0f, 3, 0);
     spr_skeleton(SP_SKEL_D1, 0.0f, 0.35f, 3, 0);

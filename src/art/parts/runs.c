@@ -510,6 +510,8 @@ void crawl_art_init(void) {
     gen_niche(T_NICHE, 11);
     gen_banner(T_BANNER, 11);
     for (int f = 0; f < 3; f++) gen_torch(T_TORCH0 + f, f, 11);
+    gen_stone(T_XSTONE, R_STONE, 11);                              /* Christmas: the torch's stone, bare */
+    crawl_art_xmas();
     gen_door(T_DOOR, 71);
     gen_jamb(T_JAMB, 79);
     gen_locked(T_LOCKED, 83, R_GOLD);
