@@ -1209,6 +1209,7 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
         int sp = SPR[it->type];
         if (it->type == IT_COMPASS) z = 0.16f + 0.04f * sinf(ph * 1.6f);   /* the merchant's, floating low over the floor */
         if (it->type == IT_COINS && ((int)(ph * 2.5f) & 1)) sp = SP_COINS_B;
+        if (crawl_xmas && it->type <= IT_CHEST) sp = sp == SP_COINS_B ? SP_PRESENT0B : SP_PRESENT0 + it->type;   /* Christmas: the gold as presents */
         if (it->type == IT_KEY) { sp = key_sprite(it->color, ph); z = 0.14f + 0.04f * sinf(ph * 2.5f); }
         int n0 = n;
         ADD(it->x, it->y, z, sp, 0);

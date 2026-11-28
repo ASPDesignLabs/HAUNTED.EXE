@@ -85,6 +85,13 @@ before on seeds 3 and 11 (600 s) but the time-taken lines; switch on, the same b
 average picture level (16.8% for 16.9%: the wreaths are a little darker than the flames); frames of each run and a passage
 (`media/sheets/christmas/game_wreaths.png`); the sanitizers clean with it on, in the crypt and a passage.
 
+**The presents (part 1, built).** `crawl_xmas_pile` in `src/art/parts/christmas.c` (the mock-up's code moved whole;
+`tools/presentmock.c` draws the approved sheet from it, the same to the pixel); `crawl_art_init` keeps the piles as sprites at the
+end of the list, `SP_PRESENT0` (the coins) to `SP_PRESENT4` (the chest) and `SP_PRESENT0B` (the coins' second frame), before the
+glints are found, so the twinkle finds each pile's gold. Swapped in only where gold lies to be picked up, in the crypt
+(`draw/sprites.c`) and in a side passage (`draw/side.c`); the record's and the achievements' pictures keep the gold. Tested as
+the wreaths were, with the same results (`media/sheets/christmas/game_presents.png`).
+
 ## The snow (step 2, a sheet)
 
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
@@ -155,3 +162,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
   approved: trees III and IV, the hats, the wreaths (at random), the presents, the snow. Next: step 3, the art in the game behind
   the switch, awaiting the owner's go-ahead on its order.
 - 28 November 2026: step 3 in two parts (the owner). Part 1 begun: the wreaths in the game, harness only. Next: the presents.
+- 28 November 2026: the presents in the game, harness only. Next: the snowed tops and ledges.

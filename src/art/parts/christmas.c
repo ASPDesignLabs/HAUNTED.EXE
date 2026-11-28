@@ -219,3 +219,229 @@ static void crawl_art_xmas(void) {
             for (int x = 0; x < TS; x++) for (int y = 0; y < TS; y++) crawl_tex[t][x * TS + y] = b[y * TS + x];
         }
 }
+
+
+/* ---- the presents that stand for the gold (the owner's approved sheet, media/sheets/christmas/presents_draft2.png; tools/presentmock.c
+ * draws it from here): a pile for each rank, the coins' second frame lifting its bow; seen from a little above, the papers from the crypt's
+ * palette, every pile with some gold for the twinkle ---- */
+static uint32_t xp_hs(int x, int y, uint32_t s) { uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+static uint8_t xp_shd(int ramp, float v) {
+    if (ramp == R_GOLD) { int i = (int)(v * (NGOLD - 1) + 0.5f); return (uint8_t)(R_GOLD + (i < 0 ? 0 : i > NGOLD - 1 ? NGOLD - 1 : i)); }
+    int i = (int)(v * 15.0f + 0.5f); return (uint8_t)(ramp + (i < 0 ? 0 : i > 15 ? 15 : i));
+}
+
+/* ---- a sprite's canvas, 64 by 64 row-major, the floor at its foot ---- */
+static uint8_t xp_sp[TS * TS];
+static void xp_px(int x, int y, uint8_t c) { if ((unsigned)x < TS && (unsigned)y < TS) xp_sp[y * TS + x] = c; }
+
+static uint8_t xp_sp_get(int x, int y) { return (unsigned)x < TS && (unsigned)y < TS ? xp_sp[y * TS + x] : C_CLEAR; }
+
+/* the second try, more of the crypt: papers (damask's quatrefoils, bats, a xp_cobweb, little skulls, mourning black), ties (ribbon,
+ * an iron chain with a gold padlock, black lace), what sits on top (a bow, a wax seal with a skull, a dark rose, a bone skull
+ * charm), and shapes (a xp_box, a coffin stood on its foot, a reliquary casket under a pointed roof with a gold finial) */
+enum { xp_PT_PLAIN, xp_PT_STRIPE, xp_PT_DOTS, xp_PT_SKULLS, xp_PT_CHECK, xp_PT_QUATRE, xp_PT_BATS, xp_PT_WEB };
+enum { xp_RB_RIBBON, xp_RB_CHAIN, xp_RB_LACE };
+enum { xp_TP_BOW, xp_TP_SEAL, xp_TP_ROSE, xp_TP_CHARM, xp_TP_NONE };
+enum { xp_SH_BOX, xp_SH_COFFIN, xp_SH_CASKET };
+typedef struct { int x, yb, w, h, d, paper, ribbon, pat, rib, top, shape; } xp_Box;   /* x left, yb its foot; w, h its front; d its depth */
+#define xp_SKEW 0.55f                                                    /* depth runs up and to the right */
+
+static int xp_glyph(const char *const *g, int gw, int gh, int fx, int fy, int cw, int ch, int stagger) {   /* a print repeated on a grid */
+    int row = fy / ch, gx = (fx + (stagger && (row & 1) ? cw / 2 : 0)) % cw, gy = fy % ch;
+    return gx < gw && gy < gh && g[gy][gx] == '#';
+}
+static float xp_paper_v(const xp_Box *b, int fx, int fy, float base) {      /* the paper's pattern, on a face's own grid */
+    if (b->paper == R_GOLD) base += 0.2f;                             /* gold leaf: its middle is brown, so lifted */
+    static const char *Q[5] = { "..#..", ".#.#.", "#.#.#", ".#.#.", "..#.." };   /* a quatrefoil's lozenge */
+    static const char *BAT[3] = { "#.#.#", "#####", ".#.#." };
+    switch (b->pat) {
+    case xp_PT_STRIPE: return base + (((fx + fy) / 2) % 3 == 0 ? 0.16f : 0);
+    case xp_PT_DOTS: return base + ((fx % 4 == 1 && fy % 4 == 1) || (fx % 4 == 3 && fy % 4 == 3) ? 0.2f : 0);
+    case xp_PT_CHECK: return base + (((fx / 2) + (fy / 2)) & 1 ? 0.1f : -0.04f);
+    case xp_PT_QUATRE: return base + (xp_glyph(Q, 5, 5, fx, fy, 6, 6, 1) ? 0.18f : 0);
+    case xp_PT_BATS: return base + (xp_glyph(BAT, 5, 3, fx, fy, 8, 6, 1) ? -0.3f : 0);
+    case xp_PT_WEB: {                                                    /* a web from the top left corner: spokes and rings */
+        float r = sqrtf((float)(fx * fx + fy * fy)), a = atan2f((float)fy, (float)fx);
+        int spoke = fabsf(fmodf(a + 0.001f, 0.39f)) < 0.07f, ringl = fabsf(fmodf(r, 4.0f) - 2.0f) < 0.45f;
+        return base + (spoke || ringl ? 0.2f : 0);
+    }
+    default: return base;
+    }
+}
+static int xp_skull_print(const xp_Box *b, int fx, int fy) {                /* the ivory paper's little skulls */
+    static const char *K[3] = { "###", "#.#", ".#." };
+    return b->pat == xp_PT_SKULLS && xp_glyph(K, 3, 3, fx, fy, 6, 6, 1);
+}
+static uint8_t xp_paper_px(const xp_Box *b, int fx, int fy, float base, float ink) {
+    if (xp_skull_print(b, fx, fy)) return xp_shd(R_IRON, ink);
+    return xp_shd(b->paper, xp_paper_v(b, fx, fy, base));
+}
+static uint8_t xp_tie_px(const xp_Box *b, int along, float v) {             /* the tie's colour, along its length */
+    if (b->rib == xp_RB_CHAIN) return xp_shd(R_IRON, (along & 1) ? v + 0.05f : v - 0.35f);
+    if (b->rib == xp_RB_LACE) return (along % 3 == 1) ? xp_shd(R_IRON, 0.05f) : xp_shd(R_IRON, v * 0.45f);
+    return xp_shd(b->ribbon, v);
+}
+static float xp_coffin_hw(const xp_Box *b, int y) {                         /* a coffin's half width, row by row: shoulders a third down */
+    float ys = b->h * 0.3f, hw = b->w * 0.5f;
+    return y < ys ? hw * (0.68f + 0.32f * y / ys) : hw * (1.0f - 0.32f * (y - ys) / (b->h - ys));
+}
+static void xp_box(const xp_Box *b, int frame) {
+    int rx = b->w / 2 - (b->w >= 8 ? 1 : 0), rw = b->w >= 10 ? 2 : 1;   /* the tie's band, down the middle */
+    int ry = b->shape == xp_SH_COFFIN ? (int)(b->h * 0.3f) : b->h / 2, rh = b->h >= 10 ? 2 : 1;
+    float rz = b->d * 0.5f;
+    float cxm = b->x + b->w * 0.5f;
+    int roof = b->shape == xp_SH_CASKET ? (b->w * 3 / 10 > 3 ? b->w * 3 / 10 : 3) : 0;   /* a low roof of dark lead */
+    if (b->shape == xp_SH_BOX) for (float z = b->d; z >= 0; z -= 0.25f)  /* the top, back to front */
+        for (int x = 0; x < b->w; x++) {
+            int sx = b->x + x + (int)floorf(z * xp_SKEW + 0.5f), sy = b->yb - b->h - (int)floorf(z * xp_SKEW + 0.5f);
+            int rib = (x >= rx && x < rx + rw) || fabsf(z - rz) < rw * 0.5f;
+            uint8_t c = rib ? xp_tie_px(b, (int)(z * 2) + x, 0.86f) : xp_paper_px(b, x, (int)z, 0.74f, 0.3f);
+            if (z > b->d - 0.3f || x == 0) c = rib ? xp_tie_px(b, x, 0.7f) : xp_shd(b->paper, 0.6f + (b->paper == R_GOLD) * 0.2f);
+            xp_px(sx, sy, c);
+        }
+    if (b->shape == xp_SH_CASKET) for (float z = b->d; z >= 0; z -= 0.25f) {   /* the roof: a pointed gable run back */
+        int ox = (int)floorf(z * xp_SKEW + 0.5f);
+        for (int r = 0; r < roof; r++) {
+            float hw = (b->w * 0.5f) * (1.0f - (float)r / roof);
+            for (int x = (int)floorf(cxm - hw); x < (int)ceilf(cxm + hw); x++) {
+                int edge = x == (int)floorf(cxm - hw) || x == (int)ceilf(cxm + hw) - 1;
+                float v = z < 0.3f ? 0.42f : (x > cxm ? 0.28f : 0.55f);
+                xp_px(x + ox, b->yb - b->h - r - ox, edge && z < 0.3f ? xp_shd(R_GOLD, 0.7f) : xp_shd(R_IRON, v + ((x + r) % 3 == 0 ? 0.06f : 0)));
+            }
+        }
+    }
+    for (float z = 0; z <= b->d; z += 0.25f)                          /* the right side */
+        for (int y = 0; y < b->h; y++) {
+            float hw = b->shape == xp_SH_COFFIN ? xp_coffin_hw(b, y) : b->w * 0.5f;
+            int sx = (int)floorf(cxm + hw - 0.01f) + (int)floorf(z * xp_SKEW + 0.5f), sy = b->yb - b->h + 1 + y - (int)floorf(z * xp_SKEW + 0.5f);
+            int rib = y >= ry && y < ry + rh;
+            xp_px(sx, sy, rib ? xp_tie_px(b, (int)(z * 2), 0.5f) : xp_paper_px(b, (int)z, y, 0.36f + (b->paper == R_GOLD) * 0.1f, 0.18f));
+            if (b->shape == xp_SH_COFFIN && y == 0) xp_px(sx - 1, sy - 1, xp_shd(b->paper, 0.66f));   /* the head's edge */
+        }
+    for (int y = 0; y < b->h; y++) {                                  /* the front */
+        float hw = b->shape == xp_SH_COFFIN ? xp_coffin_hw(b, y) : b->w * 0.5f;
+        for (int x = (int)floorf(cxm - hw + 0.5f); x < (int)floorf(cxm + hw + 0.5f); x++) {
+            int fx = x - b->x, rib = (fx >= rx && fx < rx + rw) || (y >= ry && y < ry + rh);
+            float v = 0.56f - 0.10f * y / (b->h + 0.01f) + (x == (int)floorf(cxm - hw + 0.5f) ? 0.08f : 0) + ((xp_hs(fx, y, b->paper) & 15) == 0 ? 0.04f : 0);
+            uint8_t c = rib ? xp_tie_px(b, fx + y, fx == rx || y == ry ? 0.74f : 0.6f) : xp_paper_px(b, fx, y, v, 0.24f);
+            if (y == b->h - 1) c = rib ? xp_tie_px(b, fx, 0.42f) : xp_shd(b->paper, 0.34f + (b->paper == R_GOLD) * 0.15f);
+            xp_px(x, b->yb - b->h + 1 + y, c);
+        }
+    }
+    int big = b->w >= 10, lift = frame ? 1 : 0;
+    int fxk = b->x + rx, fyk = b->yb - b->h + 1 + ry;                  /* where the tie crosses on the front */
+    if (b->rib == xp_RB_CHAIN) {                                         /* a gold padlock where the chain crosses */
+        static const char *L[4] = { ".#.", "#.#", "###", "#o#" };
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 3; x++) if (L[y][x] != '.') xp_px(fxk - 1 + x + (rw > 1), fyk - 2 + y, L[y][x] == 'o' ? xp_shd(R_GOLD, 0.2f) : xp_shd(R_GOLD, y < 2 ? 0.75f : 1.0f - x * 0.15f));
+    }
+    if (b->shape == xp_SH_CASKET) {                                      /* the finial: a little gold cross at the peak */
+        int fx = (int)floorf(cxm) - (b->w & 1 ? 0 : 1) + 1, fy = b->yb - b->h - roof;
+        xp_px(fx, fy, xp_shd(R_GOLD, 1.0f)); xp_px(fx, fy - 1, xp_shd(R_GOLD, 0.85f)); xp_px(fx - 1, fy - 1, xp_shd(R_GOLD, 0.7f)); xp_px(fx + 1, fy - 1, xp_shd(R_GOLD, 0.7f)); xp_px(fx, fy - 2, xp_shd(R_GOLD, 0.85f));
+        return;
+    }
+    int kx = b->x + rx + (b->shape == xp_SH_BOX ? (int)floorf(rz * xp_SKEW + 0.5f) : 0) + (rw > 1);
+    int ky = b->shape == xp_SH_BOX ? b->yb - b->h - (int)floorf(rz * xp_SKEW + 0.5f) : b->yb - b->h;
+    switch (b->top) {
+    case xp_TP_SEAL: {                                                   /* a disc of red wax on the front's crossing, a skull pressed in it */
+        static const char *S[5] = { ".###.", "#ooo#", "#o.o#", "##o##", ".###." };
+        for (int y = 0; y < 5; y++) for (int x = 0; x < 5; x++) { char ch = S[y][x]; if (ch == '.') continue;
+            xp_px(fxk - 2 + x + (rw > 1), fyk - 2 + y, ch == 'o' ? xp_shd(R_BLOOD, 0.95f) : xp_shd(R_BLOOD, 0.62f - (x + y) * 0.03f)); }
+        xp_px(fxk + (rw > 1), fyk - 4, (uint8_t)(R_GOLD + NGOLD - 1));       /* a gold thread under it, for the twinkle */
+        break;
+    }
+    case xp_TP_ROSE: {                                                   /* a dark rose on its leaf */
+        static const char *R[4] = { ".##.", "#oo#", "#o##", ".##." };
+        for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) { char ch = R[y][x]; if (ch == '.') continue;
+            xp_px(kx - 2 + x, ky - 3 + y - lift, ch == 'o' ? xp_shd(R_BLOOD, 0.42f) : xp_shd(R_BLOOD, 0.75f - y * 0.08f)); }
+        xp_px(kx - 3, ky, xp_shd(R_MOSS, 0.4f)); xp_px(kx + 2, ky, xp_shd(R_MOSS, 0.3f)); xp_px(kx - 3, ky - 1, xp_shd(R_MOSS, 0.55f));
+        xp_px(kx, ky + 1, (uint8_t)(R_GOLD + NGOLD - 1));
+        break;
+    }
+    case xp_TP_NONE: break;
+    default: {                                                        /* a bow; its knot gold, or a little bone skull hung on it */
+        if (big) {
+            static const char *B[5] = { ".##...##.", "#..#.#..#", "#...o...#", ".###.###.", "...#.#..." };
+            for (int y = 0; y < 5; y++) for (int x = 0; x < 9; x++) {
+                char ch = B[y][x]; if (ch == '.') continue;
+                uint8_t c = ch == 'o' ? (uint8_t)(R_GOLD + NGOLD - 1) : b->rib == xp_RB_LACE ? (((x + y) & 1) ? xp_shd(R_IRON, 0.08f) : xp_shd(R_IRON, 0.32f)) : xp_shd(b->ribbon, 0.92f - y * 0.08f - (x > 4) * 0.12f);
+                xp_px(kx - 4 + x, ky - 3 + y - (y < 3 ? lift : 0), c);
+            }
+        } else {
+            uint8_t c1 = b->rib == xp_RB_LACE ? xp_shd(R_IRON, 0.32f) : xp_shd(b->ribbon, 0.9f), c2 = b->rib == xp_RB_LACE ? xp_shd(R_IRON, 0.12f) : xp_shd(b->ribbon, 0.7f);
+            xp_px(kx - 1, ky - 1 - lift, c1); xp_px(kx + 1, ky - 1 - lift, c2); xp_px(kx, ky - 1, (uint8_t)(R_GOLD + NGOLD - 1));
+            xp_px(kx - 2, ky - lift, c2); xp_px(kx + 2, ky - lift, c2);
+        }
+        if (b->top == xp_TP_CHARM) {                                     /* a bone skull charm, hung from the knot over the front */
+            static const char *K[4] = { "###", "#o#", "###", ".#." };
+            int cx = kx, cy = b->shape == xp_SH_BOX ? b->yb - b->h + 2 : ky + 2;
+            for (int y = 0; y < 4; y++) for (int x = 0; x < 3; x++) { char ch = K[y][x]; if (ch == '.') continue;
+                xp_px(cx - 1 + x, cy + y, ch == 'o' ? (uint8_t)(R_BONE + 2) : xp_shd(R_BONE, 0.9f - y * 0.1f - (x == 2) * 0.12f)); }
+            if (K[1][1] == 'o') { xp_px(cx - 1, cy + 1, (uint8_t)(R_BONE + 2)); xp_px(cx + 1, cy + 1, (uint8_t)(R_BONE + 2)); xp_px(cx, cy + 1, xp_shd(R_BONE, 0.8f)); }
+        }
+    }
+    }
+}
+static void xp_rim(void) {                                               /* a dark xp_rim round the xp_pile, as the crypt's sprites have */
+    uint8_t cp[TS * TS]; memcpy(cp, xp_sp, sizeof cp);
+    for (int y = 0; y < TS; y++) for (int x = 0; x < TS; x++) {
+        if (cp[y * TS + x] != C_CLEAR) continue;
+        for (int k = 0; k < 4; k++) { int xx = x + (k == 0) - (k == 1), yy = y + (k == 2) - (k == 3);
+            if ((unsigned)xx < TS && (unsigned)yy < TS && cp[yy * TS + xx] != C_CLEAR) { xp_sp[y * TS + x] = R_IRON + 1; break; } }
+    }
+}
+static void xp_cobweb(int x0, int y0, int x1, int y1) {                  /* threads strung across a corner of the heap */
+    for (int k = 0; k < 3; k++) {
+        float sag = 1.5f + k * 1.5f;
+        int n = abs(x1 - x0) + abs(y1 - y0);
+        for (int i = 0; i <= n; i++) {
+            float t = i / (float)n; int x = (int)lroundf(x0 + (x1 - x0) * t), y = (int)lroundf(y0 + (y1 - y0) * t + sag * 4 * t * (1 - t) - k * 2);
+            if (xp_sp_get(x, y) == C_CLEAR && (xp_hs(x, y, 5 + k) & 3)) xp_px(x, y, xp_shd(R_STONE, 0.7f));
+        }
+    }
+    for (int i = 0; i < 6; i++) { int x = x0 + (x1 - x0) * i / 8, y = y0 + (y1 - y0) * i / 8; if (xp_sp_get(x, y - i / 2) == C_CLEAR) xp_px(x, y - i / 2, xp_shd(R_STONE, 0.6f)); }
+}
+
+/* papers and ties: red in gold, green in red, mourning black in bone, ivory with skulls in violet, violet in bone, gold in red */
+#define xp_RED_GOLD     R_BLOOD, R_GOLD
+#define xp_GREEN_RED    R_MOSS, R_BLOOD
+#define xp_BLACK_BONE   R_IRON, R_BONE
+#define xp_IVORY_VIOLET R_BONE, R_PURPLE
+#define xp_VIOLET_BONE  R_PURPLE, R_BONE
+#define xp_GOLD_RED     R_GOLD, R_BLOOD
+/*                    x  yb  w   h  d  paper, tie colour    print      tie        on top     shape */
+static const xp_Box xp_P1[] = { { 26, 63, 11, 9, 6, xp_RED_GOLD,     xp_PT_QUATRE, xp_RB_RIBBON, xp_TP_CHARM,  xp_SH_BOX } };
+static const xp_Box xp_P2[] = { { 18, 63, 12, 10, 6, xp_GREEN_RED,   xp_PT_BATS,   xp_RB_RIBBON, xp_TP_BOW,    xp_SH_BOX },
+                          { 33, 63, 10, 16, 4, xp_BLACK_BONE,  xp_PT_PLAIN,  xp_RB_RIBBON, xp_TP_BOW,    xp_SH_COFFIN } };
+static const xp_Box xp_P3[] = { { 31, 57, 10, 8, 5, xp_VIOLET_BONE, xp_PT_WEB,    xp_RB_LACE,   xp_TP_BOW,    xp_SH_BOX },
+                          { 14, 63, 15, 11, 7, xp_RED_GOLD,    xp_PT_QUATRE, xp_RB_CHAIN,  xp_TP_NONE,   xp_SH_BOX },
+                          { 34, 63, 13, 9, 6, xp_IVORY_VIOLET, xp_PT_SKULLS, xp_RB_RIBBON, xp_TP_ROSE,   xp_SH_BOX } };
+static const xp_Box xp_P4[] = { { 24, 52, 11, 8, 5, xp_GOLD_RED,    xp_PT_PLAIN,  xp_RB_RIBBON, xp_TP_NONE,   xp_SH_CASKET },
+                          { 10, 63, 11, 18, 4, xp_BLACK_BONE,  xp_PT_PLAIN,  xp_RB_RIBBON, xp_TP_SEAL,   xp_SH_COFFIN },
+                          { 23, 63, 17, 11, 8, xp_GREEN_RED,   xp_PT_BATS,   xp_RB_RIBBON, xp_TP_BOW,    xp_SH_BOX },
+                          { 42, 63, 10, 8, 5, xp_RED_GOLD,     xp_PT_DOTS,   xp_RB_LACE,   xp_TP_BOW,    xp_SH_BOX } };
+static const xp_Box xp_P5[] = { { 26, 40, 13, 8, 6, xp_GOLD_RED,    xp_PT_PLAIN,  xp_RB_RIBBON, xp_TP_NONE,   xp_SH_CASKET },
+                          { 12, 52, 13, 10, 6, xp_IVORY_VIOLET, xp_PT_SKULLS, xp_RB_RIBBON, xp_TP_CHARM, xp_SH_BOX },
+                          { 35, 52, 13, 11, 6, xp_VIOLET_BONE, xp_PT_WEB,    xp_RB_LACE,   xp_TP_BOW,    xp_SH_BOX },
+                          { 5, 63, 10, 19, 4, xp_BLACK_BONE,   xp_PT_PLAIN,  xp_RB_RIBBON, xp_TP_SEAL,   xp_SH_COFFIN },
+                          { 17, 63, 22, 14, 9, xp_RED_GOLD,    xp_PT_QUATRE, xp_RB_CHAIN,  xp_TP_NONE,   xp_SH_BOX },
+                          { 41, 63, 12, 9, 5, xp_GREEN_RED,    xp_PT_BATS,   xp_RB_RIBBON, xp_TP_ROSE,   xp_SH_BOX } };
+static const struct { const xp_Box *b; int n; const char *name; int was; } xp_PILE[5] = {   /* name, was: for the sheet */
+    { xp_P1, 1, "COINS (10)", SP_COINS_A }, { xp_P2, 2, "CHALICE (25)", SP_CHALICE }, { xp_P3, 3, "GEMS (50)", SP_GEMS },
+    { xp_P4, 4, "CROWN (100)", SP_CROWN }, { xp_P5, 6, "CHEST (250)", SP_CHEST } };
+void crawl_xmas_pile(uint8_t *out, int k, int frame) {   /* a pile into a 64-by-64 row-major canvas */
+    memset(xp_sp, C_CLEAR, sizeof xp_sp);
+    for (int i = 0; i < xp_PILE[k].n; i++) xp_box(&xp_PILE[k].b[i], frame);
+    xp_rim();
+    if (k == 4) xp_cobweb(51, 37, 61, 55);                                /* after the rim, so its threads stay fine */
+    memcpy(out, xp_sp, sizeof xp_sp);
+}
+
+/* the piles as sprites (SP_PRESENT0 the coins' .. SP_PRESENT4 the chest's, SP_PRESENT0B the coins' second frame), column-major */
+static void crawl_art_presents(void) {
+    static uint8_t b[TS * TS];
+    for (int k = 0; k < 6; k++) {
+        int id = k < 5 ? SP_PRESENT0 + k : SP_PRESENT0B;
+        crawl_xmas_pile(b, k < 5 ? k : 0, k == 5);
+        for (int x = 0; x < TS; x++) for (int y = 0; y < TS; y++) crawl_spr[id][x * TS + y] = b[y * TS + x];
+    }
+}

@@ -349,6 +349,7 @@ enum {
      * SP_EV_RELIC and SP_EV_SOCKET0, 1), each lying on the floor, held in its socket (its shape cut in the panel and alight), and
      * cut unlit in the panel of a socket bound to it; by drawn.c's RL_* less one */
     SP_RL1, SP_RL11 = SP_RL1 + NRLOOK - 2, SP_RLH1, SP_RLH11 = SP_RLH1 + NRLOOK - 2, SP_RLB1, SP_RLB11 = SP_RLB1 + NRLOOK - 2,
+    SP_PRESENT0, SP_PRESENT4 = SP_PRESENT0 + 4, SP_PRESENT0B,   /* Christmas (docs/PLAN-christmas.md): the gold's five ranks as presents, the coins' second frame */
     NSPR
 };
 
@@ -471,6 +472,7 @@ void crawl_art_init(void);                      /* builds everything once */
  * read; set by the game (xmas_refresh), never saved in a grave. */
 extern int crawl_xmas;
 #define XMAS_KIND(mx, my) ((int)(((uint32_t)(mx) * 374761393u + (uint32_t)(my) * 668265263u) >> 13 & 3))   /* a sconce's wreath, at random by its place */
+void crawl_xmas_pile(uint8_t *out, int k, int frame);   /* rank k's pile of presents into a 64-by-64 row-major canvas */
 void crawl_xmas_wreath(uint8_t *buf, int w, int h, float s, float cx, float cy, int kind, int st, int frame);   /* a wreath into any row-major canvas: st 0 lit .. 3 cold */
 void crawl_art_level(int level);                /* that level's palette, ruin and rot (call after init) */
 enum { PT_NONE, PT_BACKROOMS, PT_SEVERANCE };   /* a pocket's theme */

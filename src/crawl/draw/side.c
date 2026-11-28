@@ -486,7 +486,8 @@ static void sd_render(Frame *f) {
         case SDT_POWER: sd_draw_power(f, t->a, sx + 8, sy + 8 - bob, 1.0f); break;
         case SDT_GOLD: {
             static const int SPR[] = { SP_COINS_A, SP_CHALICE, SP_GEMS, SP_CROWN, SP_CHEST };
-            sd_draw_spr(f, SPR[clampi(t->a, 0, 4)], sx + 8, sy + 16, 0, 24, 0);   /* its foot on the tile's foot (it was drawn a tile low) */
+            int g = clampi(t->a, 0, 4);
+            sd_draw_spr(f, crawl_xmas ? SP_PRESENT0 + g : SPR[g], sx + 8, sy + 16, 0, 24, 0);   /* its foot on the tile's foot (it was drawn a tile low); Christmas: presents */
             break;
         }
         default: break;
