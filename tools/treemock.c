@@ -3,7 +3,7 @@
  * standing in its cell like a pillar) and as a side passage's dressing (32 by 40, on the back wall). The candles' flames are
  * full-bright, so they show in any dark; the light they throw is shown as the mock-up's own pool, not the game's lightmap.
  *
- *   make build/treemock && build/treemock out.png
+ *   make build/treemock && build/treemock out.png [first]     (the second pair, III and IV; "first" the first, I and II)
  */
 #include "crawl.h"
 #include "side_art.h"
@@ -79,13 +79,15 @@ static void outline(uint8_t c) {                               /* a dark rim rou
 
 /* A bough: a drooping skirt of needles from Y0 to Y1, its half-width growing from w0 to w1, its hem ragged. */
 typedef struct { float y0, y1, w0, w1; } Tier;
+static float g_jag, g_dark = 1.0f;                            /* the second pair's boughs: hems cut in points, needles darker */
 static int in_tier(const Tier *t, float X, float Y, int px, uint32_t seed, float *u, float *edge) {
     if (Y < t->y0 || Y > t->y1 + 2.5f) return 0;
     float f = (Y - t->y0) / (t->y1 - t->y0); if (f > 1) f = 1;
-    float hw = t->w0 + (t->w1 - t->w0) * powf(f, 0.85f);
+    float hw = t->w0 + (t->w1 - t->w0) * powf(f, g_jag > 0 ? 1.9f : 0.85f);   /* the second pair's skirts flare at the hem */
     float dx = fabsf(X - 32.0f);
     if (dx > hw) return 0;
     float hem = t->y1 + 0.6f + 1.9f * (0.5f + 0.5f * sinf(X * 1.7f + seed)) * (0.4f + 0.6f * dx / (hw + 0.01f)) + (hf(px, 0, seed) - 0.5f) * 1.2f;
+    if (g_jag > 0) { float ph = X * 0.55f + seed * 0.37f, tri = fabsf(ph - floorf(ph) - 0.5f) * 2.0f; hem += g_jag * (1.0f - tri) * (0.3f + 0.7f * dx / (hw + 0.01f)); }
     if (Y > hem) return 0;
     *u = dx / (hw + 0.01f); *edge = hem - Y;
     return 1;
@@ -103,15 +105,22 @@ static void needles(const Tier *T, int n, uint32_t seed, int deep, float frost) 
         float f = (Y - t->y0) / (t->y1 - t->y0 + 0.01f);
         float side = (X < 32.0f ? 0.12f : -0.08f);                                    /* lit a little from the left */
         float v = 0.20f + 0.26f * (1.0f - u * u) + side * u + 0.10f * (1.0f - f);
-        if (edge < 1.6f) v -= 0.12f;                                                  /* the hem in its own shade */
+        if (edge < 1.6f) v -= g_jag > 0 ? 0.20f : 0.12f;                                                  /* the hem in its own shade */
         if (Y < t->y0 + 2.2f && k > 0) v -= 0.10f;                                    /* tucked under the bough above */
         float nz = hf(px, py, seed * 7 + 3);
         if (nz > 0.78f) v += 0.10f; else if (nz < 0.20f) v -= 0.09f;                  /* needles */
         if (((px + py * 2 + (int)(seed)) % 5) == 0 && nz > 0.5f) v += 0.06f;          /* their grain, down and out */
-        uint8_t c = shd(R_MOSS, v * (deep ? 0.78f : 1.0f));
+        uint8_t c = shd(R_MOSS, v * (deep ? 0.78f : 1.0f) * g_dark);
         tpx(px, py, c);
     }
-    if (frost <= 0) return;
+    if (frost <= 0) {                                                  /* no frost: the boughs' shoulders catch the light instead */
+        if (g_jag <= 0) return;
+        for (int py = 1; py < th; py++) for (int px = 0; px < tw; px++) {
+            int k = tier_of[py * tw + px];
+            if (k >= 0 && tier_of[(py - 1) * tw + px] != k && tb[py * tw + px] >= R_MOSS && tb[py * tw + px] < R_MOSS + 13) tb[py * tw + px] += 3;
+        }
+        return;
+    }
     for (int py = 1; py < th; py++) for (int px = 0; px < tw; px++) {  /* rime on the boughs' shoulders: where the one above leaves off */
         int k = tier_of[py * tw + px];
         if (k < 0) continue;
@@ -227,6 +236,164 @@ static void tree_yew(int frame) {
     for (int k = -1; k <= 1; k++) { tpx(cx + k * 3, cy - 1, shd(R_IRON, 0.45f)); candle((float)(32 + k * 3 / tsc), 12 - 1.0f / tsc, frame, R_WARM + 14, k ? 2 : 3); }
 }
 
+/* ---- the second pair, more of the crypt in them ---- */
+static void skull_px(int x, int y, int big, float lo) {                /* a little skull, its sockets dark; (x, y) its crown's middle */
+    static const char *BIG[5] = { ".###.", "#####", "#o#o#", "##.##", ".#.#." };
+    static const char *SMALL[3] = { "###", "o#o", ".#." };
+    const char *const *g = big ? BIG : SMALL; int n = big ? 5 : 3, h = big ? 5 : 3;
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < n; xx++) {
+        char ch = g[yy][xx]; if (ch == '.') continue;
+        tpx(x - n / 2 + xx, y + yy, ch == 'o' ? (uint8_t)(R_BONE + 1) : shd(R_BONE, lo + 0.35f * (1.0f - yy / (float)h) - (xx > n / 2) * 0.1f));
+    }
+}
+static void bone_line(float x0, float y0, float x1, float y1, float lo) {   /* a long bone, knuckled at each end */
+    int n = (int)(hypotf(x1 - x0, y1 - y0) * tsc) + 1;
+    for (int i = 0; i <= n; i++) { float t = i / (float)n; tpx(bX(x0 + (x1 - x0) * t), bY(y0 + (y1 - y0) * t), shd(R_BONE, lo + 0.15f * (t < 0.5f))); }
+    if (tsc > 0.9f) for (int e = 0; e < 2; e++) { int x = bX(e ? x1 : x0), y = bY(e ? y1 : y0); tpx(x, y - 1, shd(R_BONE, lo + 0.2f)); tpx(x, y + 1, shd(R_BONE, lo)); }
+}
+static void drip_candle(float X, float Y, int frame, uint8_t wax, int hgt) {   /* a candle gone long, its wax run down */
+    candle(X, Y, frame, wax, hgt);
+    int x = bX(X), y = bY(Y);
+    if (tsc < 0.9f && hgt > 2) hgt = 2;
+    tpx(x + 1, y - hgt + 1 + (int)(hs(x, y, 3) & 1), (uint8_t)(wax - 3));
+    tpx(x, y + 1, (uint8_t)(wax - 5));
+}
+static void chain(float x0, float y0, float x1, float y1, float sag) {     /* an iron chain swagged across the boughs */
+    int n = (int)(fabsf(x1 - x0) * tsc * 2) + 2;
+    for (int i = 0; i <= n; i++) {
+        float t = i / (float)n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+        int px = bX(X), py = bY(Y);
+        if (tget(px, py) == C_CLEAR) continue;
+        tpx(px, py, shd(R_IRON, (px & 1) ? 0.72f : 0.38f));
+        if (!(px & 1) && tsc > 0.9f) tpx(px, py - 1, shd(R_IRON, 0.25f));
+    }
+}
+static void web(float x0, float y0, float x1, float y1, float sag) {       /* a cobweb's thread, pale and broken */
+    int n = (int)(fabsf(x1 - x0) * tsc * 2) + 2;
+    for (int i = 0; i <= n; i++) {
+        float t = i / (float)n, X = x0 + (x1 - x0) * t, Y = y0 + (y1 - y0) * t + sag * 4 * t * (1 - t);
+        int px = bX(X), py = bY(Y);
+        if (hf(px, py, 77) < 0.22f) continue;
+        tpx(px, py, shd(R_STONE, 0.62f + 0.2f * hf(px, py, 78)));
+    }
+}
+static void lantern(float X, float Y, int frame) {                       /* a little iron cage hung on a thread, a flame in it */
+    int x = bX(X), y = bY(Y), big = tsc > 0.9f;
+    tpx(x, y - 1, shd(R_IRON, 0.4f));
+    int h = big ? 4 : 3;
+    for (int yy = 0; yy < h; yy++) { tpx(x - 1, y + yy, shd(R_IRON, 0.80f)); tpx(x + 1, y + yy, shd(R_IRON, 0.5f)); }
+    tpx(x, y, shd(R_IRON, 0.5f)); tpx(x, y + h - 1, shd(R_IRON, 0.35f));
+    for (int yy = 1; yy < h - 1; yy++) tpx(x, y + yy, (uint8_t)(R_FLAME + (yy == h - 2 ? 15 : 10 - (int)(hs(x, y, (uint32_t)frame) % 3))));
+}
+
+/* ---- Tree III: the Ossuary Fir. A dark fir, its boughs cut in points, rising out of a heap of skulls and long bones; an iron
+ * chain swagged round it, little skulls hung for baubles, tallow candles in drips, and a lancet of iron at the top with a candle
+ * in its window. ---- */
+static void tree_ossuary(int frame) {
+    static const Tier T[5] = { { 8, 17, 0.5f, 5.5f }, { 14, 26, 1.0f, 10 }, { 21, 34, 1.5f, 13.5f }, { 29, 42, 2, 17 }, { 37, 49, 2.5f, 20 } };
+    for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {     /* the trunk, black and twisted */
+        float X = dX(px), Y = dY(py), dx = X - 32.0f - sinf(Y * 0.7f) * 0.6f;
+        if (Y >= 47 && Y < 56 && fabsf(dx) < 2.2f) tpx(px, py, shd(R_WOOD, 0.12f + 0.12f * (dx < 0) + hf(px, py, 9) * 0.06f));
+    }
+    g_jag = 2.6f; g_dark = 0.82f;
+    needles(T, 5, 23, 1, 0);
+    g_jag = 0; g_dark = 1.0f;
+    for (int i = 1; i < 5; i++) {                                         /* the chain, wound down */
+        const Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.5f, w = (t->w0 + (t->w1 - t->w0) * 0.55f) * 0.95f;
+        chain(32 - w, y + (i & 1 ? 2.5f : 0), 32 + w, y + (i & 1 ? 0 : 2.5f), 1.6f);
+    }
+    outline(R_MOSS + 0);
+    /* the heap: two rows of skulls, femurs crossed through them, the trunk going in at the top */
+    bone_line(21, 58, 43, 54, 0.5f); bone_line(20, 54, 44, 59, 0.55f);
+    if (tsc > 0.9f) {
+        static const float S1[4] = { 23, 29, 35, 41 }, S2[3] = { 26, 32, 38 };
+        for (int i = 0; i < 4; i++) skull_px(bX(S1[i]), bY(58.5f), 1, 0.45f + 0.08f * (i == 1));
+        for (int i = 0; i < 3; i++) skull_px(bX(S2[i]), bY(53.5f), 1, 0.52f);
+        skull_px(bX(32), bY(49.5f), 1, 0.6f);
+    } else {
+        int cx = bX(32), by = th - 5;                                     /* at this size: three skulls, one atop them */
+        for (int i = -1; i <= 1; i++) skull_px(cx + i * 6, by, 1, 0.45f + 0.08f * (i == 0));
+        skull_px(cx, by - 5, 1, 0.58f);
+    }
+    for (int px = bX(19); px <= bX(45); px++) for (int py = bY(62); py < th; py++)   /* bones spilled at its foot */
+        if (hf(px, py, 31) < 0.55f) tpx(px, py, shd(R_BONE, 0.22f + hf(px, py, 32) * 0.3f));
+    static const float SB[][2] = { { 28, 22 }, { 37, 30 }, { 25, 38 }, { 38.5f, 45 } };
+    for (int i = 0; i < 4; i++) {                                         /* little skulls hung for baubles */
+        int x = bX(SB[i][0]), y = bY(SB[i][1]);
+        tpx(x, y - 1, shd(R_IRON, 0.35f));
+        if (tsc > 0.9f) skull_px(x, y, 0, 0.55f); else tpx(x, y, shd(R_BONE, 0.85f));
+    }
+    for (int i = 1; i < 5; i++) {                                         /* the candles, at the boughs' points */
+        const Tier *t = &T[i]; float y = t->y1 + 0.5f, w = t->w1 - 1.0f;
+        drip_candle(32 - w, y, frame, R_BONE + 14, 3); drip_candle(32 + w, y, frame, R_BONE + 14, 3);
+        if (i == 2 || i == 4) drip_candle(32 + (i == 2 ? 4.5f : -5.5f), t->y0 + 7, frame, R_BONE + 14, 3);
+    }
+    int x = bX(32), y = bY(8);                                            /* the lancet: an iron arch, cusped, a flame in it */
+    static const char *L[9] = { "...#...", "..#.#..", ".#...#.", ".#...#.", "#.....#", "#.....#", "#.....#", "#######", "..###.." };
+    static const char *Ls[6] = { "..#..", ".#.#.", "#...#", "#...#", "#####", ".###." };
+    int big = tsc > 0.9f, lh = big ? 9 : 6, lw = big ? 7 : 5;
+    for (int yy = 0; yy < lh; yy++) for (int xx = 0; xx < lw; xx++) if ((big ? L : Ls)[yy][xx] == '#') tpx(x - lw / 2 + xx, y - lh + 1 + yy, shd(R_IRON, 0.86f - (xx > lw / 2) * 0.25f - yy * 0.02f));
+    int fy = y - (big ? 3 : 2);
+    tpx(x, fy, R_FLAME + 15); tpx(x, fy - 1, R_FLAME + 11); if (big) tpx(x + (int)(hs(x, fy, (uint32_t)frame) % 3) - 1, fy - 2, R_FLAME + 7);
+    tpx(x, fy + 1, R_BONE + 13);
+}
+
+/* ---- Tree IV: the Mourning Yew. Near black and hung with cobwebs, in a reliquary of carved stone (two lancet niches, a
+ * pinnacle at each corner); red candles weeping wax, iron cage lanterns, swags of dark red velvet, and on top a skull crowned
+ * in iron with three candles burning on the crown. ---- */
+static void tree_mourning(int frame) {
+    static const Tier T[4] = { { 14, 24, 0.5f, 7.5f }, { 20, 33, 1.5f, 14 }, { 27, 41, 2, 18.5f }, { 35, 49, 2.5f, 22 } };
+    for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {     /* the reliquary */
+        float X = dX(px), Y = dY(py), dx = X - 32.0f, adx = fabsf(dx);
+        int in = 0; float v = 0;
+        if (Y >= 49 && Y < 51 && adx < 12.5f) { in = 1; v = 0.80f; }                          /* its cornice */
+        else if (Y >= 51 && Y < 61 && adx < 11.0f) { in = 1; v = 0.42f + 0.22f * (1 - adx / 11) + (dx < 0) * 0.08f; }
+        else if (Y >= 61 && Y < 64 && adx < 12.5f) { in = 1; v = 0.55f + (Y < 62) * 0.15f; }   /* its plinth */
+        else if (Y >= 45 && Y < 49 && adx > 9.5f && adx < 12.0f && (adx - 9.5f) * 1.6f > (49 - Y) * 0.6f) { in = 1; v = 0.66f; }  /* the pinnacles */
+        if (!in) continue;
+        for (int k = -1; k <= 1; k += 2) {                                 /* two lancet niches, dark within */
+            float nx = dx - k * 5.0f, top = 53.0f + fabsf(nx) * 1.1f;
+            if (fabsf(nx) < 2.6f && Y > top && Y < 59.5f) v = 0.10f + (Y > 58.5f) * 0.12f;
+            else if (fabsf(nx) < 3.4f && Y > top - 1 && Y < 60.2f) v = fminf(v, 0.30f);
+        }
+        if (adx > 10.0f && Y >= 51 && Y < 61) v -= 0.12f;                                   /* the buttresses' shade */
+        tpx(px, py, shd(R_STONE, v + (hf(px, py, 51) - 0.5f) * 0.08f));
+    }
+    for (int k = -1; k <= 1; k += 2) { int px = bX(32 + k * 5.0f), py = bY(58); tpx(px, py, R_FLAME + 9); tpx(px, py - 1, R_FLAME + 13); }  /* a votive in each niche */
+    g_jag = 2.2f; g_dark = 0.62f;
+    needles(T, 4, 67, 1, 0);
+    g_jag = 0; g_dark = 1.0f;
+    for (int i = 1; i < 4; i++) {                                         /* velvet swags, dark red */
+        const Tier *t = &T[i]; float y = t->y0 + (t->y1 - t->y0) * 0.55f, w = (t->w0 + (t->w1 - t->w0) * 0.6f) * 0.9f;
+        swag(32 - w, y, 32 + w, y + (i & 1 ? 1.5f : -1.0f), 2.2f, R_BLOOD, 0);
+    }
+    outline(R_MOSS + 0);
+    for (int i = 0; i < 3; i++) {                                         /* cobwebs, from tip to tip, and down to the stone */
+        const Tier *a = &T[i], *b = &T[i + 1];
+        for (int s = -1; s <= 1; s += 2) { web(32 + s * (a->w1 - 0.5f), a->y1 + 1.0f, 32 + s * (a->w1 * 0.35f), b->y0 + (b->y1 - b->y0) * 0.6f, 2.2f); }
+    }
+    web(32 + T[3].w1 - 1.0f, T[3].y1 + 0.5f, 43.0f, 50.0f, 0.5f); web(32 - T[3].w1 + 1.0f, T[3].y1 + 0.5f, 21.0f, 50.0f, 0.4f);
+    static const float LN[][2] = { { 27, 29 }, { 38, 37 }, { 30.5f, 44 } };
+    for (int i = 0; i < 3; i++) lantern(LN[i][0], LN[i][1], frame);
+    for (int i = 1; i < 4; i++) {                                         /* red candles, weeping */
+        const Tier *t = &T[i]; float y = t->y1 + 0.5f, w = t->w1 - 1.5f;
+        drip_candle(32 - w, y, frame, R_BLOOD + 13, 3); drip_candle(32 + w, y, frame, R_BLOOD + 13, 3);
+    }
+    drip_candle(32 + 6.5f, T[2].y0 + 8, frame, R_BLOOD + 13, 3);
+    int x = bX(32), y = bY(14);                                           /* the crowned skull */
+    if (tsc > 0.9f) {
+        skull_px(x, y - 4, 1, 0.55f);
+        for (int xx = -3; xx <= 3; xx++) tpx(x + xx, y - 5, shd(R_IRON, 0.55f + (xx < 0) * 0.12f));
+        for (int k = -1; k <= 1; k++) { tpx(x + k * 3, y - 6, shd(R_IRON, 0.45f)); }
+        for (int k = -1; k <= 1; k++) candle((float)(32 + k * 3), 14 - 7.0f, frame, R_BLOOD + 13, k ? 2 : 3);
+        tpx(x - 2, y - 4, R_BLOOD + 11); tpx(x + 3, y - 3, R_BLOOD + 10);   /* the wax run over it */
+    } else {
+        skull_px(x, y - 4, 1, 0.6f);
+        for (int xx = -2; xx <= 2; xx++) tpx(x + xx, y - 5, shd(R_IRON, 0.6f));
+        for (int k = -1; k <= 1; k++) { int cx = x + k * 2; tpx(cx, y - 6, R_BLOOD + 13); tpx(cx, y - 7, R_FLAME + 15); if (!k) tpx(cx, y - 8, R_FLAME + 10); }
+    }
+}
+
 /* ---- drawing them ---- */
 static uint8_t spr_c[2][2][TS * TS];                                    /* [tree][frame], crypt sprites */
 #define SW 32
@@ -234,7 +401,7 @@ static uint8_t spr_c[2][2][TS * TS];                                    /* [tree
 static uint8_t spr_s[2][2][SW * SH];                                    /* and in a side passage */
 static void make(uint8_t *buf, int w, int h, float s, int tree, int frame) {
     tb = buf; tw = w; th = h; tsc = s; memset(buf, C_CLEAR, (size_t)w * h);
-    if (tree == 0) tree_fir(frame); else tree_yew(frame);
+    switch (tree) { case 0: tree_fir(frame); break; case 1: tree_yew(frame); break; case 2: tree_ossuary(frame); break; default: tree_mourning(frame); }
 }
 
 /* the crypt: the run's wall over its floor, the tree before it, lit by its own candles */
@@ -303,10 +470,12 @@ static void side_scene(int frame) {
 
 int main(int argc, char **argv) {
     const char *out = argc > 1 ? argv[1] : "build/treemock.png";
+    int pair = argc > 2 && !strcmp(argv[2], "first") ? 0 : 1;      /* the first pair (I and II), or the second (III and IV) */
+    static const char *NUM[2][2] = { { "I", "II" }, { "III", "IV" } };
     crawl_art_init();
     crawl_art_level(1); crawl_art_run(1);
     side_art_init();
-    for (int t = 0; t < 2; t++) for (int f = 0; f < 2; f++) { make(spr_c[t][f], TS, TS, 1.0f, t, f); make(spr_s[t][f], SW, SH, 40.0f / 61.0f, t, f); }
+    for (int t = 0; t < 2; t++) for (int f = 0; f < 2; f++) { make(spr_c[t][f], TS, TS, 1.0f, pair * 2 + t, f); make(spr_s[t][f], SW, SH, 40.0f / 61.0f, pair * 2 + t, f); }
 
     const int PAD = 16, CS = 3, CW = TS * CS, CH = 96 * CS;
     static const int LEVELS[4] = { 1, 11, 21, 31 };
@@ -317,16 +486,21 @@ int main(int argc, char **argv) {
     img = calloc((size_t)iw * ih, 3);
     rect(0, 0, iw, ih, 16, 14, 20);
     text(PAD, 14, "CHRISTMAS TREES FOR THE CRYPT: A DRAFT FOR THE OWNER'S LOOK", 2, 233, 194, 76);
-    text(PAD, 46, "TWO TREES, LIT BY CANDLES, IN CATACOMB'S PALETTE. NOTHING HERE IS IN THE GAME YET.", 1, 216, 208, 189);
-    text(PAD, 62, "I  THE WATCH FIR: TALL, FIVE BOUGHS, A COOPERED TUB; TALLOW CANDLES, A RED RIBBON, GILT BAUBLES, A STAR OF BONE.", 1, 216, 208, 189);
-    text(PAD, 78, "II THE GRAVE YEW: LOW AND BROAD, RIMED WITH FROST, A CRACKED STONE URN; BEESWAX IN IRON CLIPS, BONE BEADS, HOLLY,", 1, 216, 208, 189);
-    text(PAD, 92, "   AND AN IRON CROWN OF THREE CANDLES.", 1, 216, 208, 189);
+    static const char *DESC[2][4] = {
+        { "TWO TREES, LIT BY CANDLES, IN CATACOMB'S PALETTE. NOTHING HERE IS IN THE GAME YET.",
+          "I  THE WATCH FIR: TALL, FIVE BOUGHS, A COOPERED TUB; TALLOW CANDLES, A RED RIBBON, GILT BAUBLES, A STAR OF BONE.",
+          "II THE GRAVE YEW: LOW AND BROAD, RIMED WITH FROST, A CRACKED STONE URN; BEESWAX IN IRON CLIPS, BONE BEADS, HOLLY,",
+          "   AND AN IRON CROWN OF THREE CANDLES." },
+        { "THE SECOND TRY: MORE OF THE CRYPT IN THEM. LIT BY CANDLES, IN CATACOMB'S PALETTE; NOTHING HERE IS IN THE GAME YET.",
+          "III THE OSSUARY FIR: DARK, ITS BOUGHS CUT IN POINTS, RISING FROM A HEAP OF SKULLS; AN IRON CHAIN, LITTLE SKULLS FOR BAUBLES,",
+          "    TALLOW CANDLES IN DRIPS, AND AN IRON LANCET AT THE TOP WITH A CANDLE IN ITS WINDOW.",
+          "IV  THE MOURNING YEW: NEAR BLACK, COBWEBBED, IN A CARVED RELIQUARY; RED CANDLES WEEPING, CAGE LANTERNS, A CROWNED SKULL." } };
+    for (int i = 0; i < 4; i++) text(PAD, 46 + i * 15 + (i > 0) * 2, DESC[pair][i], 1, 216, 208, 189);
     text(PAD, 110, "THE FLAMES ARE FULL-BRIGHT (THEY SHOW IN ANY DARK); THE POOL OF LIGHT ROUND EACH TREE IS THE MOCK-UP'S, NOT THE LIGHTMAP'S.", 1, 160, 150, 140);
     text(PAD, 126, "TWO FRAMES OF EACH, SO THE CANDLES' FLICKER CAN BE SEEN.", 1, 160, 150, 140);
 
     text(PAD, y_c, "IN THE CRYPT: A SPRITE OF 64 BY 64, STANDING IN ITS CELL AS A PILLAR DOES (SOLID), AT THREE TIMES, ON EACH RUN'S STONE", 1, 233, 194, 76);
-    static const char *COLH[4] = { "I  FRAME 1", "I  FRAME 2", "II FRAME 1", "II FRAME 2" };
-    for (int c = 0; c < 4; c++) text(PAD + 60 + c * (CW + PAD), y_c + 18, COLH[c], 1, 199, 155, 240);
+    for (int c = 0; c < 4; c++) { char lab[24]; snprintf(lab, sizeof lab, "%-4sFRAME %d", NUM[pair][c / 2], (c & 1) + 1); text(PAD + 60 + c * (CW + PAD), y_c + 18, lab, 1, 199, 155, 240); }
     for (int r = 0; r < 4; r++) {
         crawl_art_level(LEVELS[r]); crawl_art_run(LEVELS[r]);
         int oy = y_c + 30 + r * rowh;
@@ -345,8 +519,8 @@ int main(int argc, char **argv) {
         if (t == 1) text(cx, cy + SH * 5 + 6, d ? "DARK" : "LIT", 1, 190, 180, 170);
         if (d == 0) text(cx, cy - 12, f ? "FRAME 2" : "FRAME 1", 1, 199, 155, 240);
     }
-    text(PAD, y_s + 20 + SH * 5 / 2, "I", 2, 216, 208, 189);
-    text(PAD, y_s + 50 + SH * 5 + SH * 5 / 2, "II", 2, 216, 208, 189);
+    text(PAD, y_s + 36 + SH * 5 / 2, NUM[pair][0], 2, 216, 208, 189);
+    text(PAD, y_s + 66 + SH * 5 + SH * 5 / 2, NUM[pair][1], 2, 216, 208, 189);
 
     int y_p = y_s + 36 + 2 * (SH * 5 + 30) + 20;
     text(PAD, y_p, "A PASSAGE AS IT MIGHT BE, AT THREE TIMES: NO TORCH, ONLY THE TREES' CANDLES; THE CASTER BETWEEN THEM FOR SIZE", 1, 233, 194, 76);
