@@ -50,25 +50,8 @@ static int write_png(const char *path) {
 static uint32_t hs(int a, int b, int c) { uint32_t h = (uint32_t)a * 374761393u + (uint32_t)b * 668265263u + (uint32_t)c * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 static uint8_t rc(int ramp, int k) { return (uint8_t)(ramp + (k < 0 ? 0 : k > 15 ? 15 : k)); }
 
-/* ---- snow on a top edge, in place of the moss: a cap that lumps and wraps every 16, its underside in shadow, a few icicles ---- */
-static uint8_t tile_snow[2][STS * STS];
-static void snow_cap(uint8_t *t, const uint8_t *bare, int seed) {
-    memcpy(t, bare, STS * STS);
-    for (int x = 0; x < STS; x++) {
-        float a = x * 6.2832f / STS;
-        int d = 2 + (int)lroundf(1.0f + 0.9f * sinf(a * 2 + seed) + 0.6f * sinf(a * 3 + seed * 2.1f));   /* 1 to 4 deep, wrapping */
-        if (d < 1) d = 1;
-        for (int y = 0; y < d; y++) {
-            int k = y == 0 ? 15 : y == d - 1 ? 11 : 13 + (int)(hs(x, y, seed) % 2);
-            t[y * STS + x] = rc(y == 0 && hs(x, 0, seed) % 3 ? R_GHOST : R_STONE, k);   /* cool white, a blue glint on top */
-        }
-        t[d * STS + x] = rc(R_STONE, 5);                                  /* the shadow under its lip */
-        if (hs(x, 9, seed) % 13 == 0 && x > 0 && x < STS - 1) {           /* an icicle, now and then */
-            int n = 2 + (int)(hs(x, 10, seed) % 3);
-            for (int i = 1; i <= n; i++) t[(d + i) * STS + x] = rc(R_GHOST, 13 - i * 2);
-        }
-    }
-}
+/* the snow on the tops is the game's art now (src/art/side_art.c, side_snow: look 0 is this sheet's); this draws its sheet from there */
+static const uint8_t *tile_snow[2];
 
 /* ---- the falling snow, at three depths: far (small, dim, slow), middle, near (a cross, quick, swaying); x, y in the world ---- */
 typedef struct { float speed, sway; int count, big; } Depth;
@@ -162,8 +145,7 @@ int main(int argc, char **argv) {
     const char *out = argc > 1 ? argv[1] : "build/snowmock.png";
     crawl_art_init(); crawl_art_level(1); crawl_art_run(1);
     side_art_init();
-    snow_cap(tile_snow[0], side_tile[ST_STONE0], 4);
-    snow_cap(tile_snow[1], side_tile[ST_BRICK], 6);
+    tile_snow[0] = side_snow[SN_STONE]; tile_snow[1] = side_snow[SN_BRICK];
     const int PAD = 14;
     iw = PAD * 2 + PW * 3 + 140; ih = 3000;
     img = calloc((size_t)iw * ih, 3);

@@ -427,7 +427,15 @@ static void sd_render(Frame *f) {
             case '~': t = sd_tile(tx, ty - 1) == '~' ? ST_WATER_DEEP : ST_WATER0 + ((int)(SD.t * 6.0f) + tx) % 4; break;
             default: break;
             }
-            if (t >= 0) sd_draw_tile(f, side_tile[t], tx * SD_TILE - camx, ty * SD_TILE - camy, ch == '~' ? 20 : 17, 1.0f, 0);
+            if (t >= 0) {
+                const uint8_t *pic = side_tile[t];
+                if (crawl_xmas) {                                      /* Christmas: snow on the tops and the ledges, the icicles moved about */
+                    if (t == ST_STONE_TOP) pic = side_snow[SN_STONE + (int)(h % 3)];
+                    else if (t == ST_BRICK_TOP) pic = side_snow[SN_BRICK + (int)(h % 3)];
+                    else if (t == ST_LEDGE) pic = side_snow[SN_LEDGE];
+                }
+                sd_draw_tile(f, pic, tx * SD_TILE - camx, ty * SD_TILE - camy, ch == '~' ? 20 : 17, 1.0f, 0);
+            }
         }
     /* the flows, as high as they have risen */
     for (int i = 0; i < L->nth; i++) {

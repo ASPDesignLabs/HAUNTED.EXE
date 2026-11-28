@@ -46,7 +46,9 @@ enum {                              /* the figure's frames */
 enum { FP_NONE, FP_HOOD, FP_FACE, FP_ROBE, FP_TRIM, FP_SKIN, FP_BOOT, FP_BELT, FP_GLOW, FP_LINE };   /* what each pixel is, for the gear */
 
 extern uint8_t side_tile[NST][STS * STS];                      /* row-major, C_CLEAR clear */
-extern uint8_t side_wreath[4][3][STS * STS];                   /* Christmas (docs/PLAN-christmas.md): the torches' wreaths, four kinds, three frames */
+extern uint8_t side_wreath[4][3][STS * STS];
+enum { SN_STONE, SN_BRICK = SN_STONE + 3, SN_LEDGE = SN_BRICK + 3, NSN };   /* Christmas: the tops snowed, three looks each (the icicles moved), the ledge */
+extern uint8_t side_snow[NSN][STS * STS];                   /* Christmas (docs/PLAN-christmas.md): the torches' wreaths, four kinds, three frames */
 extern uint8_t side_fig[NSF][SF_W * SF_H];                     /* row-major, facing right, C_CLEAR clear */
 extern uint8_t side_fig_part[NSF][SF_W * SF_H];                /* FP_* of each pixel */
 extern const char *const SIDE_FRAME_NAME[NSF];

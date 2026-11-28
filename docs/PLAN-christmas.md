@@ -92,6 +92,12 @@ glints are found, so the twinkle finds each pile's gold. Swapped in only where g
 (`draw/sprites.c`) and in a side passage (`draw/side.c`); the record's and the achievements' pictures keep the gold. Tested as
 the wreaths were, with the same results (`media/sheets/christmas/game_presents.png`).
 
+**The snowed tops and ledges (part 1, built).** `snow_cap` and `snow_ledge` in `src/art/side_art.c` (the mock-up's code moved
+whole; `tools/snowmock.c` draws the approved sheet from it, the same to the pixel) make `side_snow`: the stone and brick tops
+snowed in three looks each (look 0 the sheet's; the others hang their icicles elsewhere, so a run of tops does not hang them in a
+row) and the ledge. `draw/side.c` draws them for the tops and ledges while Christmas is on, the look by the cell. Tested as the
+wreaths were (`media/sheets/christmas/game_snow.png`).
+
 ## The snow (step 2, a sheet)
 
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
@@ -163,3 +169,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
   the switch, awaiting the owner's go-ahead on its order.
 - 28 November 2026: step 3 in two parts (the owner). Part 1 begun: the wreaths in the game, harness only. Next: the presents.
 - 28 November 2026: the presents in the game, harness only. Next: the snowed tops and ledges.
+- 28 November 2026: the snowed tops and ledges in the game, harness only. Next: the hats.

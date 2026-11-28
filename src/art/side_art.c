@@ -9,6 +9,7 @@
 
 uint8_t side_tile[NST][STS * STS];
 uint8_t side_wreath[4][3][STS * STS];
+uint8_t side_snow[NSN][STS * STS];
 uint8_t side_fig[NSF][SF_W * SF_H];
 uint8_t side_fig_part[NSF][SF_W * SF_H];
 const char *const SIDE_FRAME_NAME[NSF] = {
@@ -51,6 +52,31 @@ static void lip(uint8_t *t, int seed) {                            /* dust and m
         for (int y = 0; y < d; y++) tp(t, x, y, y == 0 ? rc(R_MOSS, 9 + (int)(hs(x, y, seed) % 3)) : rc(R_MOSS, 6));
         if (hs(x, 7, seed) % 5 == 0) tp(t, x, d, rc(R_MOSS, 5));
     }
+}
+/* Christmas (docs/PLAN-christmas.md, the owner's approved sheet media/sheets/christmas/snow_draft1.png): snow on a top edge in place
+ * of the moss, a cap that lumps and wraps every 16, its underside in shadow; the icicles under it where look says (look 0 as the
+ * sheet, the others moved, so a run of tops does not hang them in a row) */
+static void snow_cap(uint8_t *t, const uint8_t *bare, int seed, int look) {
+    memcpy(t, bare, STS * STS);
+    for (int x = 0; x < STS; x++) {
+        float a = x * 6.2832f / STS;
+        int d = 2 + (int)lroundf(1.0f + 0.9f * sinf(a * 2 + seed) + 0.6f * sinf(a * 3 + seed * 2.1f));   /* 1 to 4 deep, wrapping */
+        if (d < 1) d = 1;
+        for (int y = 0; y < d; y++) {
+            int k = y == 0 ? 15 : y == d - 1 ? 11 : 13 + (int)(hs(x, y, seed) % 2);
+            t[y * STS + x] = rc(y == 0 && hs(x, 0, seed) % 3 ? R_GHOST : R_STONE, k);   /* cool white, a blue glint on top */
+        }
+        t[d * STS + x] = rc(R_STONE, 5);                                  /* the shadow under its lip */
+        int is = seed + look * 17;
+        if (hs(x, 9, is) % 13 == 0 && x > 0 && x < STS - 1) {             /* an icicle, now and then */
+            int n = 2 + (int)(hs(x, 10, is) % 3);
+            for (int i = 1; i <= n; i++) t[(d + i) * STS + x] = rc(R_GHOST, 13 - i * 2);
+        }
+    }
+}
+static void snow_ledge(uint8_t *t, const uint8_t *bare) {           /* a ledge's timber, snow lying on it */
+    memcpy(t, bare, STS * STS);
+    for (int x = 0; x < STS; x++) { int d = 1 + (int)(hs(x, 2, 5) % 2); for (int y = 0; y < d; y++) t[y * STS + x] = rc(y ? R_STONE : R_GHOST, y ? 13 : 15); }
 }
 static void brick(uint8_t *t, int seed) {
     for (int y = 0; y < STS; y++)
@@ -503,6 +529,8 @@ void side_art_init(void) {
     for (int k = 0; k < 3; k++) key(side_tile[ST_KEY0 + k], k);
     life(side_tile[ST_LIFE]);
     for (int f = 0; f < 3; f++) torch(side_tile[ST_TORCH0 + f], f);
+    for (int l = 0; l < 3; l++) { snow_cap(side_snow[SN_STONE + l], side_tile[ST_STONE0], 4, l); snow_cap(side_snow[SN_BRICK + l], side_tile[ST_BRICK], 6, l); }
+    snow_ledge(side_snow[SN_LEDGE], side_tile[ST_LEDGE]);
     for (int k = 0; k < 4; k++) for (int f = 0; f < 3; f++) crawl_xmas_wreath(side_wreath[k][f], STS, STS, 0.42f, 8.0f, 8.5f, k, 0, f);   /* as the owner's sheet */
     chain(side_tile[ST_CHAIN]);
     make_figure();
