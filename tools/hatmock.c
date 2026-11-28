@@ -61,8 +61,13 @@ static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, 
     /* the bag: discs along a bent line, puffed where it leaves the cuff, thinning to a tail that hangs */
     float x0 = cx, y0 = top + 0.5f, x1 = cx - flop * w * 0.35f, y1 = top - h * 1.35f;
     float x2 = cx + flop * (w + 2.5f + 1.2f * g_bounce * flop + 1.5f * g_lift), y2 = by + 0.5f + 0.8f * fabsf(g_bounce);
-    y2 += (top - h * 1.25f - y2) * g_lift;                              /* falling, the tail streams up above the bag */
     float xm = cx + flop * w * 0.9f, ym = top - h * 0.55f;               /* where it folds over */
+    if (g_lift > 0) {                                                   /* falling: the pompom pulled high, the bag drawn taut after it */
+        float tx = cx + flop * (w * 0.7f + 1.2f * g_bounce * flop), ty = top - h * 2.3f;
+        x2 += (tx - x2) * g_lift; y2 += (ty - y2) * g_lift;
+        xm += (x0 + (x2 - x0) * 0.55f - xm) * g_lift; ym += (y0 + (y2 - y0) * 0.55f - ym) * g_lift;
+        x1 += (x0 + (xm - x0) * 0.5f - x1) * g_lift; y1 += (y0 + (ym - y0) * 0.5f - y1) * g_lift;
+    }
     for (int i = 0; i <= 300; i++) {
         float t = i / 300.0f, ax, ay;
         if (t < 0.55f) { float s = t / 0.55f, u = 1 - s; ax = u * u * x0 + 2 * u * s * x1 + s * s * xm; ay = u * u * y0 + 2 * u * s * y1 + s * s * ym; }
@@ -117,7 +122,7 @@ static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, 
 }
 
 /* where the hat goes on a crypt sprite: over the eyes, or the front's place for a back view */
-#define OY 14                                                           /* the hat is its own overlay in the game: room above the picture */
+#define OY 20                                                           /* the hat is its own overlay in the game: room above the picture */
 #define HT (TS + OY)
 typedef struct { int spr, front, rat; const char *name; } Pin;
 static void pinned(uint8_t *out, int spr, int front, int rat, int dress) {

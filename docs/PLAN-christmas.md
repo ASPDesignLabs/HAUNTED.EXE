@@ -32,14 +32,15 @@ skeleton falls the hat leaves the head and drifts down with a sway to the top of
 
 The hat follows the owner's photograph (second try): no brim, a thick cuff of white fur wrapped round the head and frayed at its
 edges, in a cool white so it never reads as bone; a soft red bag slumping over to one side; a long tail hanging beside the head
-with a fluffy pompom about the cuff's height. The tail bounces: it swings with the walking frames. While a fallen hat drifts down its tail and pompom are blown up above the
-bag, for the comedy of it (the owner's word); landed on the bones, the hat lies as worn. In
+with a fluffy pompom about the cuff's height. The tail bounces: it swings with the walking frames. While a fallen hat drifts down the pompom is pulled high and the bag
+drawn taut after it, a tall cone with the pompom at its tip, for the comedy of it (the owner's word); landed on the bones, the hat
+lies as worn. It needs 20 rows of room above a skeleton's picture. In
 the game the hat is drawn as its own small overlay pinned to the creature, so it may rise above the creature's picture (a
 skeleton's skull is a row from the top of its 64).
 
 ## Open
 
-- The hats approved ("Looks great!"), with the falling tail lifted (`media/sheets/christmas/hats_draft3.png`, `build/hatmock out.png`).
+- The hats approved ("Looks great!"), with the falling hat drawn taut and high (`media/sheets/christmas/hats_draft4.png`, `build/hatmock out.png`).
 - Other creatures with a head and recorded eyes could take a hat the same way at no cost; only the skeletons, the rats and the
   merchant are asked for.
 
@@ -66,3 +67,5 @@ skeleton's skull is a row from the top of its 64).
   slumping bag and a bouncing tail with its pompom, drawn as an overlay with room above the head. Waiting on the owner's look.
 - 28 November 2026: the second hats approved; at the owner's word the falling hat's tail is now blown up above it until it lands
   (`hats_draft3.png`). Next: step 1, the switch.
+- 28 November 2026: the lifted tail looked like a falling turkey (the owner); now the pompom goes higher and the whole bag follows it
+  taut (`hats_draft4.png`).
