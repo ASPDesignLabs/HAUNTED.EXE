@@ -38,6 +38,17 @@ lies as worn. It needs 20 rows of room above a skeleton's picture. In
 the game the hat is drawn as its own small overlay pinned to the creature, so it may rise above the creature's picture (a
 skeleton's skull is a row from the top of its 64).
 
+## The wreaths (step 2, a sheet)
+
+`tools/wreathmock.c` (`media/sheets/christmas/wreaths_draft1.png`): four wreaths, each with a candle on an iron dish in its eye
+and its own accent from the crypt. A holly: berries, a red bow, tallow. B bone and yew: finger bones, a little skull, mourning
+violet, a candle that drips. C iron and pine: a wrought hoop, cones, hung on a chain, honey wax. D frosted: rime, bone beads, a
+red bow, a red candle weeping. Each as a wall's overlay of 64 (hung from a nail, centred a little above the wall's middle, within
+every run's own light: run I's torch stands 1 to 47 tall, run II's lantern 14 to 42, run III's lamp 22 to 36, run IV's 4 to 63),
+three frames of flame, and as an event leaves a torch: guttering (two frames), just snuffed (an ember and a thread of smoke),
+cold. And as the side passages' 16-pixel tile, the same in small. How the four are shared out is the owner's to say: at random
+by the sconce, or one to a run.
+
 ## The switch (step 1, built)
 
 `crawl_xmas` (`crawl.h`, kept in `crawl_art.c`) is the one flag the art and the game read. `xmas_refresh` (`game/input.c`) sets it
@@ -85,3 +96,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
   taut (`hats_draft4.png`).
 - 28 November 2026: the falling hat approved ("Much, much better!"). Step 1 built: the switch, HELP's two rows, the harness
   pinned off the calendar. Next: step 2, the sheets for the wreaths, the presents and the snow.
+- 28 November 2026: the wreaths' first sheet (`wreaths_draft1.png`). Waiting on the owner's look.

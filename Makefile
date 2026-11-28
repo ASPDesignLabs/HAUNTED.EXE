@@ -130,6 +130,10 @@ build/torchmock: $(call objs,rel,$(ART_SRC) tools/torchmock.c)
 build/hatmock: $(call objs,rel,$(ART_SRC) tools/hatmock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
 
+# wreaths for the wall torches (docs/PLAN-christmas.md, a draft): build/wreathmock out.png
+build/wreathmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/wreathmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
 # Christmas trees for the owner's look (a draft, not in the game): build/treemock out.png
 build/treemock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/treemock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
