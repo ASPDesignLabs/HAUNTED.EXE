@@ -16,18 +16,31 @@ is. With it off, nothing of the game may move (the dream's log line for line aga
 6. **Snow.** The grass on side-passage blocks becomes snow in December. A falling-snow background tile, a layer of its own, for
    building passages in the World Editor, usable in December and out of it.
 
+   Later the same day: all six treasures become presents (`SP_COINS_A`, `SP_COINS_B`, `SP_CHALICE`, `SP_GEMS`, `SP_CROWN`,
+   `SP_CHEST`), in that order of size; every skeleton gets a hat, pinned rather than drawn into each creature; a skeleton's hat
+   floats down after it when it falls and comes to rest on its bones.
+7. **The trees** are the third sheet's III and IV (`media/sheets/christmas/trees_draft3.png`); the owner: "great work on those
+   trees".
+
+## How the hats are pinned
+
+One hat, drawn by code at three sizes (`tools/hatmock.c`, `hat`), set on a head from where its eyes are recorded (`crawl_eyes`,
+the record that keeps eyes bright): over the two eyes for a front view, behind the one for a side view, and at the front's place
+for a back view, which has none. The tip falls the other way from behind. It never covers an eye. The merchant's comes from her
+eyes and ears (`crawl_cat_eye`, `crawl_cat_ear`). Over every rank's dressing, at the side passages' half size too. When a
+skeleton falls the hat leaves the head and drifts down with a sway to the top of its heap of bones (found from `SP_SKEL_D3`).
+
 ## Open
 
-- Which of the treasures (`SP_COINS_A`, `SP_COINS_B`, `SP_CHALICE`, `SP_GEMS`, `SP_CROWN`, `SP_CHEST`) count as gold and become
-  presents, and how many piles there are.
-- Which skeletons get hats: every rank, or some.
-- The trees' sheet: approval of the third draft (`media/sheets/christmas/trees_draft3.png`, `build/treemock out.png`).
+- The hats' sheet: approval (`build/hatmock out.png`).
+- Other creatures with a head and recorded eyes could take a hat the same way at no cost; only the skeletons, the rats and the
+  merchant are asked for.
 
 ## Steps (proposed; each new piece of art as a sheet first)
 
-0. The trees' sheet approved.
+0. The trees' sheet approved (done); the hats' sheet.
 1. The switch: the date's test, the HELP toggle, one flag the art and the game read.
-2. Sheets: wreaths (each run's stone, lit and cold if events snuff them), presents by rank, the hats, snow tops and the snow layer.
+2. Sheets: wreaths (each run's stone, lit and cold if events snuff them), presents by rank, snow tops and the snow layer.
 3. The art in the game behind the flag; the dream's log unchanged with it off.
 4. Trees in the generator (a budget, solid, lit) and in the World Editor (placed by hand, past the budget); side passages' trees.
 5. The snow background layer in the World Editor and the side passages' text.
@@ -39,3 +52,6 @@ is. With it off, nothing of the game may move (the dream's log line for line aga
   then III, the Ossuary Fir, and IV, the Mourning Yew, with more of the crypt; the owner liked the dressing but found the trees
   too geometric, so the third try keeps the dressing and gives the boughs ragged, clumped outlines. Waiting on the owner's look.
   Nothing in the game yet.
+- 28 November 2026: the third try approved. The hats pinned from the eyes' record (`tools/hatmock.c`): every skeleton frame with a
+  head, each rank's dressing, the rats, half size, the merchant, and the hat floating down after a fallen skeleton. Waiting on the
+  owner's look.
