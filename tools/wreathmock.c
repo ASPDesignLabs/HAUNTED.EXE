@@ -80,25 +80,51 @@ static void outline(uint8_t c) {
 /* the ring: needles in clumps, ragged in and out, lit from above and the left and from the candle within */
 #define RO 14.0f
 #define RI 7.5f
-static void ring(uint32_t seed, float dark, float frost) {
-    for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {
-        float X = dX(px), Y = dY(py), dx = X - 32.0f, dy = Y - 30.0f, d = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx);
-        float ro = RO + 2.2f * (vn1(a * 4.0f + 10, seed) - 0.5f) + 1.2f * (vn1(a * 11.0f + 30, seed + 1) - 0.5f);
-        float ri = RI + 1.6f * (vn1(a * 5.0f + 20, seed + 2) - 0.5f);
-        if (d > ro || d < ri) continue;
-        if (d > ro - 1.5f && vn2(X * 0.7f, Y * 0.7f, seed + 9) < 0.3f) continue;          /* sprays, not a hoop */
-        float u = (d - ri) / (ro - ri + 0.01f);
-        float v = 0.30f + 0.22f * (-dx - dy) / (d + 0.01f) * u;                             /* the outside lit from up and left */
-        v += 0.20f * (1.0f - u) * (dy < 2 ? 1.0f : 0.6f);                                    /* the inside by the candle */
-        float cl = vn2(X * 0.45f, Y * 0.45f, seed + 7);
-        v += 0.22f * (cl - 0.5f);
-        float nz = hf(px, py, seed + 3);
-        if (nz > 0.8f) v += 0.09f; else if (nz < 0.18f) v -= 0.10f;
-        uint8_t c = shd(R_MOSS, v * dark);
-        if (frost > 0 && dy < -d * 0.15f && u > 0.35f && hf(px, py, seed + 99) < frost * u) c = shd(R_GHOST, 0.55f + nz * 0.35f);
-        tpx(px, py, c);
+/* the ring: sprigs laid round it one over the next, each tapering to a lighter tip, its edges bristling with needles; their tips
+ * poke out unevenly and the wall shows between them, so it is never a hoop. spike: how far the needles bristle (pine more, yew
+ * less); thin: the sprigs' width */
+static int8_t ringmap[TS * TS];                                       /* which sprig each pixel is, for the frost */
+static void ring_k(uint32_t seed, float dark, float frost, float spike, float thin) {
+    memset(ringmap, -1, sizeof ringmap);
+    int n = big() ? 24 : 14;
+    for (int i = 0; i < n; i++) {
+        float a = i * 6.2832f / n + (hf(i, 1, seed) - 0.5f) * 0.18f;
+        float r = (RO + RI) * 0.5f + 1.0f + (hf(i, 2, seed) - 0.5f) * 2.0f;
+        float L = 8.5f + hf(i, 3, seed) * 3.5f, w = (2.6f + hf(i, 4, seed) * 1.0f) * thin;
+        float tilt = -0.1f + hf(i, 5, seed) * 0.8f;                         /* tips out of the round, the eye kept open */                      /* in or out of the round */
+        float dx = -sinf(a) * cosf(tilt) + cosf(a) * sinf(tilt), dy = cosf(a) * cosf(tilt) + sinf(a) * sinf(tilt);
+        float px0 = 32 + cosf(a) * r - dx * L * 0.45f, py0 = 30 + sinf(a) * r - dy * L * 0.45f;
+        int bx0 = bX(fminf(px0, px0 + dx * L) - w - spike - 1), bx1 = bX(fmaxf(px0, px0 + dx * L) + w + spike + 1);
+        int by0 = bY(fminf(py0, py0 + dy * L) - w - spike - 1), by1 = bY(fmaxf(py0, py0 + dy * L) + w + spike + 1);
+        for (int y = by0; y <= by1; y++) for (int x = bx0; x <= bx1; x++) {
+            if ((unsigned)x >= (unsigned)tw || (unsigned)y >= (unsigned)th) continue;
+            float X = dX(x), Y = dY(y), qx = X - px0, qy = Y - py0, t = (qx * dx + qy * dy) / L;
+            if (t < -0.05f || t > 1.08f) continue;
+            float side = qx * -dy + qy * dx, wt = w * (t < 0.15f ? 0.55f + 3.0f * t : 1.0f - 0.75f * (t - 0.15f) / 0.93f);
+            float bristle = spike * (hf(x, y, seed + i) - 0.35f);           /* needles past the edge */
+            if (fabsf(side) > wt + bristle) continue;
+            if (t > 1.0f && hf(x, y, seed + 70 + i) < 0.5f) continue;      /* a ragged tip */
+            float rx = X - 32, ry = Y - 30, rd = sqrtf(rx * rx + ry * ry) + 0.01f;
+            float v = 0.24f + 0.26f * t - 0.12f * fabsf(side) / (wt + 0.01f);   /* lighter to the tip, dark down its spine's edges */
+            v += 0.14f * (-rx - ry) / rd * fminf(1.0f, rd / RO);                  /* the outside lit from up and left */
+            v += 0.16f * fmaxf(0, 1.0f - (rd - RI) / 4.0f);                       /* the inside by the candle */
+            v += 0.16f * (vn2(X * 0.5f, Y * 0.5f, seed + 7) - 0.5f);
+            if (side * (i & 1 ? 1 : -1) > wt * 0.3f) v -= 0.06f;                  /* each sprig's shaded flank */
+            float nz = hf(x, y, seed + 3);
+            if (nz > 0.82f) v += 0.08f; else if (nz < 0.16f) v -= 0.10f;
+            tpx(x, y, shd(R_MOSS, v * dark));
+            ringmap[y * tw + x] = (int8_t)i;
+        }
+    }
+    if (frost <= 0) return;
+    for (int y = 1; y < th; y++) for (int x = 0; x < tw; x++) {          /* rime where a sprig's upper edge meets the air or the next */
+        int k = ringmap[y * tw + x];
+        if (k < 0 || ringmap[(y - 1) * tw + x] == k || dY(y) > 31.0f) continue;     /* only where it would settle: the upper side */
+        float r = hf(x, y, seed + 99);
+        if (r < frost * (ringmap[(y - 1) * tw + x] < 0 ? 1.0f : 0.45f)) tb[y * tw + x] = shd(r < frost * 0.6f ? R_GHOST : R_STONE, r < frost * 0.6f ? 0.6f + r * 0.4f : 0.62f);
     }
 }
+static void ring(uint32_t seed, float dark, float frost) { ring_k(seed, dark, frost, 1.2f, 1.0f); }
 static void at(float a, float r, float *X, float *Y) { *X = 32.0f + cosf(a) * r; *Y = 30.0f + sinf(a) * r; }
 
 /* the candle: on an iron dish in the ring's eye; st 0 lit, 1 guttering, 2 just snuffed, 3 cold */
@@ -175,7 +201,7 @@ static void wreath(int kind, int st, int frame) {
         break;
     case 1:                                                           /* B, bone and yew: finger bones, a little skull, mourning violet */
         ribbon_up(32, 30 - RO + 1.5f, R_PURPLE, 0);
-        ring(23, 0.66f, 0);
+        ring_k(23, 0.66f, 0, 0.7f, 0.85f);                            /* yew: flat, dark, close */
         outline(R_MOSS);
         for (int i = 0; i < 8; i++) {
             float a = i * 0.785f + 0.3f; at(a, (RO + RI) * 0.5f + 0.5f, &X, &Y);
@@ -193,7 +219,7 @@ static void wreath(int kind, int st, int frame) {
             float dx = dX(px) - 32, dy = dY(py) - 30, d = sqrtf(dx * dx + dy * dy);
             if (fabsf(d - (RO + RI) * 0.5f) < (big() ? 1.3f : 0.7f)) tpx(px, py, shd(R_IRON, 0.5f + 0.25f * (-dx - dy) / (d + 0.01f)));
         }
-        ring(37, 0.9f, 0);
+        ring_k(37, 0.9f, 0, 2.0f, 0.9f);                              /* pine: long needles */
         for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {   /* the hoop showing between them */
             float dx = dX(px) - 32, dy = dY(py) - 30, d = sqrtf(dx * dx + dy * dy);
             if (fabsf(d - (RO + RI) * 0.5f) < (big() ? 1.0f : 0.6f) && vn1(atan2f(dy, dx) * 5.0f, 41) > 0.55f) tpx(px, py, shd(R_IRON, 0.55f + 0.25f * (-dx - dy) / (d + 0.01f)));
@@ -280,7 +306,7 @@ int main(int argc, char **argv) {
     static const int SK[9][3] = { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 0, 0, 1 }, { 0, 0, 2 }, { 0, 1, 0 }, { 0, 2, 0 }, { 0, 3, 0 } };   /* kind, state, frame */
     for (int i = 0; i < 9; i++) {
         int kind = SK[i][0], st = SK[i][1], fr = SK[i][2];
-        make(s16, STS, STS, 0.5f, 8.0f, 8.5f, kind, st, fr);
+        make(s16, STS, STS, 0.42f, 8.0f, 8.5f, kind, st, fr);
         int cx = LAB + i * (STS * 6 + 14);
         for (int yy = 0; yy < STS; yy++) for (int xx = 0; xx < STS; xx++) {
             pal_px(cx + xx * 6, y + yy * 6, 6, side_tile[ST_BACK0][yy * STS + xx], 14);

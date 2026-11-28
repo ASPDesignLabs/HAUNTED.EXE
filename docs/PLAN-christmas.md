@@ -46,7 +46,10 @@ violet, a candle that drips. C iron and pine: a wrought hoop, cones, hung on a c
 red bow, a red candle weeping. Each as a wall's overlay of 64 (hung from a nail, centred a little above the wall's middle, within
 every run's own light: run I's torch stands 1 to 47 tall, run II's lantern 14 to 42, run III's lamp 22 to 36, run IV's 4 to 63),
 three frames of flame, and as an event leaves a torch: guttering (two frames), just snuffed (an ember and a thread of smoke),
-cold. And as the side passages' 16-pixel tile, the same in small. How the four are shared out is the owner's to say: at random
+cold. And as the side passages' 16-pixel tile, the same in small. The second sheet (`wreaths_draft2.png`), as the trees were
+made less geometric: each ring is laid from sprigs one over the next (`ring_k`), each tapering to a lighter tip and bristling with
+needles, their tips tilted out so the outline is ragged while the eye stays open for the candle; the yew's close and flat, the
+pine's long-needled; D's frost only on the upper side, where it would settle. How the four are shared out is the owner's to say: at random
 by the sconce, or one to a run.
 
 ## The switch (step 1, built)
@@ -97,3 +100,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the falling hat approved ("Much, much better!"). Step 1 built: the switch, HELP's two rows, the harness
   pinned off the calendar. Next: step 2, the sheets for the wreaths, the presents and the snow.
 - 28 November 2026: the wreaths' first sheet (`wreaths_draft1.png`). Waiting on the owner's look.
+- 28 November 2026: at the owner's word the wreaths had a detail pass like the trees': rings of sprigs, ragged without
+  (`wreaths_draft2.png`). Waiting on the owner's look, and on how the four are shared out.
