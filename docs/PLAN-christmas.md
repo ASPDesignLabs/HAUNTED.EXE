@@ -71,8 +71,8 @@ black), and a cobweb strung down the chest's heap. Every pile keeps some gold fo
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
 `side_art.c`, on `ST_STONE_TOP` and `ST_BRICK_TOP`) becomes a cap of snow, lumped and wrapping every 16, in a cool white with a
 blue glint on top and its lip in shadow, a few icicles under it (in the game better scattered by the cell's place than baked
-into the tile, which repeats them); the ledges' timbers snowed too, if wanted. The falling-snow layer, for the World Editor to
-lay in any month, in two kinds: SNOWFALL, flakes drifting down over whatever back wall is there; OPEN SKY, the back wall broken
+into the tile, which repeats them); the ledges' timbers snowed too (the owner: yes). The falling-snow layer, for the World Editor to
+lay in any month, in both kinds (the owner's choice): SNOWFALL, flakes drifting down over whatever back wall is there; OPEN SKY, the back wall broken
 away raggedly onto a night sky (near black, a deep blue lower down, a few stars; full bright, so no torch darkens it) with the
 snow coming through. The flakes are drawn each frame at three depths (far: small, dim, slow; middle; near: a cross, quick,
 swaying), not baked, each column looping every 96 pixels.
@@ -132,3 +132,6 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the presents' second sheet, more of the crypt (`presents_draft2.png`). Waiting on the owner's look.
 - 28 November 2026: the presents approved ("Very well done!"). The snow's first sheet (`snow_draft1.png`). Waiting on the owner's
   look, and on which of the two layers (or both) and whether the ledges are snowed.
+- 28 November 2026: the snow approved ("The above art looks incredible"): both layers, the ledges snowed. Every sheet of step 2 is
+  approved: trees III and IV, the hats, the wreaths (at random), the presents, the snow. Next: step 3, the art in the game behind
+  the switch, awaiting the owner's go-ahead on its order.
