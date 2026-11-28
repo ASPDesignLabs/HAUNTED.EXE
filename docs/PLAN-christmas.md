@@ -49,8 +49,18 @@ three frames of flame, and as an event leaves a torch: guttering (two frames), j
 cold. And as the side passages' 16-pixel tile, the same in small. The second sheet (`wreaths_draft2.png`), as the trees were
 made less geometric: each ring is laid from sprigs one over the next (`ring_k`), each tapering to a lighter tip and bristling with
 needles, their tips tilted out so the outline is ragged while the eye stays open for the candle; the yew's close and flat, the
-pine's long-needled; D's frost only on the upper side, where it would settle. How the four are shared out is the owner's to say: at random
-by the sconce, or one to a run.
+pine's long-needled; D's frost only on the upper side, where it would settle. The four are shared out at random, sconce by sconce, so every run
+has all four (the owner's choice).
+
+## The presents (step 2, a sheet)
+
+The gold is five ranks (`ITEM_VALUE`: coins 10, chalice 25, gems 50, crown 100, chest 250); the sixth picture, `SP_COINS_B`, is the
+coins' second frame, their shimmer. `tools/presentmock.c` (`media/sheets/christmas/presents_draft1.png`): a pile for each, one
+present for the coins (its bow lifting a little in the second frame), two for the chalice, three, four, and a heap of six for the
+chest, each a box seen from a little above with its top and right side, a ribbon crossed over it and a bow. Papers from the crypt's
+palette: red tied in gold, green in red, mourning black in bone, ivory printed with little skulls tied in violet, violet in bone,
+gold in red. Every bow's knot is the brightest gold, for the twinkle the gold has (`crawl_glint`). Shown on each run's floor, the
+chest's heap large, and at half size as a side passage shows the gold.
 
 ## The switch (step 1, built)
 
@@ -102,3 +112,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the wreaths' first sheet (`wreaths_draft1.png`). Waiting on the owner's look.
 - 28 November 2026: at the owner's word the wreaths had a detail pass like the trees': rings of sprigs, ragged without
   (`wreaths_draft2.png`). Waiting on the owner's look, and on how the four are shared out.
+- 28 November 2026: the wreaths approved ("Looks great"), shared out at random. The presents' first sheet
+  (`presents_draft1.png`). Waiting on the owner's look.

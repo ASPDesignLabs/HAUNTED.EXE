@@ -134,6 +134,10 @@ build/hatmock: $(call objs,rel,$(ART_SRC) tools/hatmock.c)
 build/wreathmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/wreathmock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
 
+# presents for the gold (docs/PLAN-christmas.md, a draft): build/presentmock out.png
+build/presentmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/presentmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
 # Christmas trees for the owner's look (a draft, not in the game): build/treemock out.png
 build/treemock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/treemock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
