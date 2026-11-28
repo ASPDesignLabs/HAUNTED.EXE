@@ -30,9 +30,15 @@ for a back view, which has none. The tip falls the other way from behind. It nev
 eyes and ears (`crawl_cat_eye`, `crawl_cat_ear`). Over every rank's dressing, at the side passages' half size too. When a
 skeleton falls the hat leaves the head and drifts down with a sway to the top of its heap of bones (found from `SP_SKEL_D3`).
 
+The hat follows the owner's photograph (second try): no brim, a thick cuff of white fur wrapped round the head and frayed at its
+edges, in a cool white so it never reads as bone; a soft red bag slumping over to one side; a long tail hanging beside the head
+with a fluffy pompom about the cuff's height. The tail bounces: it swings with the walking frames and as a fallen hat drifts. In
+the game the hat is drawn as its own small overlay pinned to the creature, so it may rise above the creature's picture (a
+skeleton's skull is a row from the top of its 64).
+
 ## Open
 
-- The hats' sheet: approval (`build/hatmock out.png`).
+- The hats' sheet: approval of the second try (`media/sheets/christmas/hats_draft2.png`, `build/hatmock out.png`).
 - Other creatures with a head and recorded eyes could take a hat the same way at no cost; only the skeletons, the rats and the
   merchant are asked for.
 
@@ -55,3 +61,5 @@ skeleton falls the hat leaves the head and drifts down with a sway to the top of
 - 28 November 2026: the third try approved. The hats pinned from the eyes' record (`tools/hatmock.c`): every skeleton frame with a
   head, each rank's dressing, the rats, half size, the merchant, and the hat floating down after a fallen skeleton. Waiting on the
   owner's look.
+- 28 November 2026: the owner turned down the first hats (they had a brim) and sent a photograph; the second try is a fur cuff, a
+  slumping bag and a bouncing tail with its pompom, drawn as an overlay with room above the head. Waiting on the owner's look.

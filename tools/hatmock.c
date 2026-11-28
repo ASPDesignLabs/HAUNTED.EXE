@@ -46,33 +46,59 @@ static int write_png(const char *path) {
 static uint32_t hs(int x, int y, uint32_t s) { uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 static uint8_t shd(int ramp, float v) { int i = (int)(v * 15.0f + 0.5f); return (uint8_t)(ramp + (i < 0 ? 0 : i > 15 ? 15 : i)); }
 
-/* ---- the hat: a red cone flopping to one side, a white pompom at its tip, a band of fur; into a row-major buffer ---- */
+/* ---- the hat, after the owner's photograph: a thick cuff of fur wrapped round the head (no brim), a soft red bag slumping over
+ * to one side, its long tail hanging down beside the head with a pompom at about the cuff's height; the tail bounces (g_bounce)
+ * ---- */
+static uint8_t fur(float v) {                                          /* white fur: a cool white, so it never reads as bone */
+    return v > 0.84f ? (uint8_t)(R_GHOST + 15) : v > 0.72f ? (uint8_t)(R_GHOST + 14) : v > 0.60f ? (uint8_t)(R_STONE + 15) : (uint8_t)(R_STONE + 12);
+}
+static float g_bounce;                                                  /* the tail's swing: -1 to 1, from the frame */
 static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, const EyeAt *keep) {
     uint8_t *hb = malloc((size_t)W * H); memset(hb, C_CLEAR, (size_t)W * H);
-    float bt = w < 4 ? 1.0f : w < 7 ? 2.0f : 3.0f;                       /* the fur band's depth */
-    float x0 = cx, y0 = by - bt, x1 = cx - flop * w * 0.15f, y1 = by - bt - h * 1.2f, x2 = cx + flop * (w + 1.5f), y2 = by - bt - h * 0.35f;
-    for (int i = 0; i <= 200; i++) {                                    /* the cone: discs along a bent line, thinning to the tip */
-        float t = i / 200.0f, u = 1 - t;
-        float ax = u * u * x0 + 2 * u * t * x1 + t * t * x2, ay = u * u * y0 + 2 * u * t * y1 + t * t * y2, r = w * (1 - t) * 0.95f + 0.5f;
+    float bt = w < 4 ? 2.0f : w < 7 ? 3.0f : 5.0f;                       /* the cuff's depth */
+    float sag = w < 4 ? 0.6f : w * 0.16f;                                /* its edges fall away round the head */
+    float top = by - bt + 1;                                             /* the cuff's top edge at the middle */
+    /* the bag: discs along a bent line, puffed where it leaves the cuff, thinning to a tail that hangs */
+    float x0 = cx, y0 = top + 0.5f, x1 = cx - flop * w * 0.35f, y1 = top - h * 1.35f;
+    float x2 = cx + flop * (w + 2.5f + 1.2f * g_bounce * flop), y2 = by + 0.5f + 0.8f * fabsf(g_bounce);
+    float xm = cx + flop * w * 0.9f, ym = top - h * 0.55f;               /* where it folds over */
+    for (int i = 0; i <= 300; i++) {
+        float t = i / 300.0f, ax, ay;
+        if (t < 0.55f) { float s = t / 0.55f, u = 1 - s; ax = u * u * x0 + 2 * u * s * x1 + s * s * xm; ay = u * u * y0 + 2 * u * s * y1 + s * s * ym; }
+        else { float s = (t - 0.55f) / 0.45f; ax = xm + (x2 - xm) * s; ay = ym + (y2 - ym) * s * s * 0.6f + (y2 - ym) * s * 0.4f; }
+        float r = t < 0.55f ? w * (1.0f - 0.55f * t / 0.55f) : (w * 0.45f) * (1.0f - (t - 0.55f) / 0.45f) + 0.55f;
         for (int y = (int)floorf(ay - r); y <= (int)ceilf(ay + r); y++) for (int x = (int)floorf(ax - r); x <= (int)ceilf(ax + r); x++) {
             float dx = x + 0.5f - ax, dy = y + 0.5f - ay;
             if (dx * dx + dy * dy > r * r || x < 0 || y < 0 || x >= W || y >= H) continue;
-            float v = 0.62f - 0.28f * dx / r * (t < 0.6f ? 1 : flop) - 0.12f * t + ((hs(x, y, 3) & 7) == 0) * 0.06f;
+            if (t < 0.55f && y > top + 1) continue;                     /* the bag goes into the cuff, not past it */
+            float v = 0.58f - 0.30f * (dx * -flop + dy * 0.6f) / (r + 0.01f) - 0.18f * (t > 0.55f) + ((hs(x, y, 3) & 7) == 0) * 0.05f;
             hb[y * W + x] = shd(R_BLOOD, v);
         }
     }
-    float pr = w < 4 ? 0.9f : w * 0.32f + 0.4f;                         /* the pompom */
-    for (int y = (int)floorf(y2 - pr); y <= (int)ceilf(y2 + pr); y++) for (int x = (int)floorf(x2 - pr); x <= (int)ceilf(x2 + pr); x++) {
-        float dx = x + 0.5f - x2, dy = y + 0.5f - y2;
-        if (dx * dx + dy * dy <= pr * pr + 0.3f && x >= 0 && y >= 0 && x < W && y < H) hb[y * W + x] = shd(R_BONE, 0.92f - 0.25f * (dx + dy) / (pr + 0.01f) - ((hs(x, y, 9) & 3) == 0) * 0.1f);
+    for (int i = 0; i < 40; i++) {                                       /* a fold in the velvet, where it bends over */
+        float s = i / 40.0f, u = 1 - s, ax = u * u * (cx + flop * w * 0.2f) + 2 * u * s * (cx - flop * w * 0.05f) + s * s * xm;
+        float ay = u * u * (top - 1) + 2 * u * s * (top - h * 0.9f) + s * s * (ym + 1);
+        int x = (int)ax, y = (int)ay;
+        if (x >= 0 && y >= 0 && x < W && y < H && hb[y * W + x] != C_CLEAR && w >= 4) hb[y * W + x] = shd(R_BLOOD, 0.22f);
     }
-    for (int y = (int)(by - bt + 1); y <= (int)by; y++)                 /* the fur, its ends rounded */
-        for (int x = (int)floorf(cx - w - 1); x <= (int)ceilf(cx + w + 1); x++) {
-            int end = x <= cx - w - 1 || x >= cx + w + 1;
-            if (end && bt > 1 && (y == (int)(by - bt + 1) || y == (int)by)) continue;
+    float pr = w < 4 ? 1.0f : w * 0.36f + 0.5f;                          /* the pompom, fluffy */
+    for (int y = (int)floorf(y2 - pr - 1); y <= (int)ceilf(y2 + pr + 1); y++) for (int x = (int)floorf(x2 - pr - 1); x <= (int)ceilf(x2 + pr + 1); x++) {
+        float dx = x + 0.5f - x2, dy = y + 0.5f - y2, d = sqrtf(dx * dx + dy * dy), fz = pr + (w >= 4 ? ((hs(x, y, 11) & 3) == 0) * 0.9f - 0.3f : 0);
+        if (d <= fz && x >= 0 && y >= 0 && x < W && y < H) hb[y * W + x] = fur(0.95f - 0.28f * (dx * flop + dy) / (pr + 0.01f) - ((hs(x, y, 9) & 3) == 0) * 0.1f);
+    }
+    float cw = w + (w < 4 ? 0.5f : 1.0f);                                /* the cuff: as wide as the head, its edges curved and frayed */
+    for (int x = (int)floorf(cx - cw); x <= (int)ceilf(cx + cw); x++) {
+        float u = (x + 0.5f - cx) / cw; if (fabsf(u) > 1) continue;
+        float drop = sag * u * u * 1.6f;
+        float yt = top + drop - (w >= 4 && (hs(x, 1, 21) & 3) == 0 ? 1 : 0), yb = by + drop + (w >= 4 && (hs(x, 2, 22) & 3) == 0 ? 1 : 0);
+        if (fabsf(u) > 0.82f) { yt += 1; if (w >= 4) yb -= (fabsf(u) > 0.93f); }   /* its ends rounded */
+        for (int y = (int)floorf(yt); y <= (int)floorf(yb); y++) {
             if (x < 0 || y < 0 || x >= W || y >= H) continue;
-            hb[y * W + x] = shd(R_BONE, 0.78f + 0.15f * (y == (int)(by - bt + 1)) - 0.1f * (x > cx + w * 0.5f) + ((hs(x, y, 5) & 3) == 0) * 0.08f);
+            float v = 0.86f - 0.20f * (y - yt) / (yb - yt + 0.01f) - 0.14f * (u * flop > 0.4f) + ((hs(x, y, 5) % 5) == 0) * 0.08f - ((hs(x + y, y, 6) % 7) == 0) * 0.1f;
+            hb[y * W + x] = fur(v);
         }
+        if (w >= 4 && (hs(x, 3, 23) & 3) == 0 && (int)floorf(yt) - 1 >= 0) hb[((int)floorf(yt) - 1) * W + x] = fur(0.75f);   /* tufts into the red */
+    }
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {           /* a dark rim where it meets the air */
         if (hb[y * W + x] != C_CLEAR || b[y * W + x] != C_CLEAR) continue;
         int n = 0;
@@ -90,20 +116,25 @@ static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, 
 }
 
 /* where the hat goes on a crypt sprite: over the eyes, or the front's place for a back view */
+#define OY 14                                                           /* the hat is its own overlay in the game: room above the picture */
+#define HT (TS + OY)
 typedef struct { int spr, front, rat; const char *name; } Pin;
 static void pinned(uint8_t *out, int spr, int front, int rat, int dress) {
+    memset(out, C_CLEAR, TS * HT);
     for (int x = 0; x < TS; x++) for (int y = 0; y < TS; y++) {
         uint8_t c = crawl_spr[spr][x * TS + y];
         if (dress >= 0 && crawl_dress[dress][x * TS + y] != C_CLEAR) c = crawl_dress[dress][x * TS + y];
-        out[y * TS + x] = c;
+        out[(y + OY) * TS + x] = c;
     }
-    const EyeAt *e = &crawl_eyes[spr], *f = &crawl_eyes[front];
+    EyeAt es = crawl_eyes[spr], fs = crawl_eyes[front];
+    for (int k = 0; k < 2; k++) { es.y[k] += OY; fs.y[k] += OY; }
+    const EyeAt *e = &es, *f = &fs;
     float cx, ey; int flop = 1;
     if (e->n == 2) { cx = (e->x[0] + e->x[1]) * 0.5f + 0.5f; ey = e->y[0]; }
     else if (e->n == 1) { cx = e->x[0] - (rat ? 4.0f : 3.5f); ey = e->y[0]; flop = -1; }   /* side views face right: the tip falls behind */
     else { cx = (f->x[0] + f->x[1]) * 0.5f + 0.5f; ey = f->y[0]; flop = -1; }              /* from behind, the tip falls the other way */
-    if (rat) hat(out, TS, TS, cx, ey - 4, 3.5f, 4, flop, e);
-    else hat(out, TS, TS, cx, ey - 3, 5.5f, 7, flop, e);
+    if (rat) hat(out, TS, HT, cx, ey - 4, 3.5f, 4, flop, e);
+    else hat(out, TS, HT, cx, ey - 3, 5.5f, 7, flop, e);
 }
 
 static void cell(int ox, int oy, int sc, const uint8_t *b, int w, int h, int light) {
@@ -111,13 +142,13 @@ static void cell(int ox, int oy, int sc, const uint8_t *b, int w, int h, int lig
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) pal_px(ox + x * sc, oy + y * sc, sc, b[y * w + x], light);
 }
 static void half(int ox, int oy, int sc, const uint8_t *b, int light) {   /* at half size, as a side passage shows the crypt's sprites */
-    uint8_t t[32 * 32];
-    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+    uint8_t t[32 * (HT / 2)];
+    for (int y = 0; y < HT / 2; y++) for (int x = 0; x < 32; x++) {
         int n = 0; uint8_t c = C_CLEAR;
         for (int k = 0; k < 4; k++) { uint8_t v = b[(y * 2 + (k >> 1)) * TS + x * 2 + (k & 1)]; if (v != C_CLEAR) { n++; c = v; } }
         t[y * 32 + x] = n >= 2 ? c : C_CLEAR;
     }
-    cell(ox, oy, sc, t, 32, 32, light);
+    cell(ox, oy, sc, t, 32, HT / 2, light);
 }
 
 int main(int argc, char **argv) {
@@ -137,23 +168,24 @@ int main(int argc, char **argv) {
     text(PAD, 14, "SANTA HATS, PINNED: A DRAFT FOR THE OWNER'S LOOK", 2, 233, 194, 76);
     text(PAD, 46, "ONE HAT, DRAWN BY CODE AT THREE SIZES, SET ON EACH HEAD FROM WHERE ITS EYES ARE RECORDED (THE RECORD THAT KEEPS", 1, 216, 208, 189);
     text(PAD, 60, "EYES BRIGHT). NO CREATURE IS DRAWN AGAIN; A BACK VIEW TAKES ITS FRONT'S PLACE; THE HAT NEVER COVERS AN EYE.", 1, 216, 208, 189);
-    uint8_t b[TS * TS];
+    uint8_t b[TS * HT];
     int y = 92;
     text(PAD, y, "THE SKELETONS, EVERY FRAME THAT SHOWS A HEAD, AT THREE TIMES", 1, 233, 194, 76);
-    for (int i = 0; i < 8; i++) { pinned(b, SK[i].spr, SK[i].front, 0, -1); cell(PAD + i * CW, y + 16, SC, b, TS, TS, 24); text(PAD + i * CW, y + 22 + TS * SC, SK[i].name, 1, 190, 180, 170); }
-    y += 50 + TS * SC;
+    for (int i = 0; i < 8; i++) { g_bounce = SK[i].spr == SP_SKEL_B ? 1.0f : SK[i].spr == SP_SKEL_A ? -0.6f : 0; pinned(b, SK[i].spr, SK[i].front, 0, -1); cell(PAD + i * CW, y + 16, SC, b, TS, HT, 24); text(PAD + i * CW, y + 22 + HT * SC, SK[i].name, 1, 190, 180, 170); }
+    y += 50 + HT * SC;
     text(PAD, y, "OVER EACH RANK'S DRESSING (THE WALKING SKELETON)", 1, 233, 194, 76);
+    g_bounce = 0;
     for (int r = 0; r < NRANK; r++) {
         int d = crawl_dress_ix[SP_SKEL_A][r];
-        pinned(b, SP_SKEL_A, SP_SKEL_A, 0, d); cell(PAD + r * CW, y + 16, SC, b, TS, TS, 24);
-        text(PAD + r * CW, y + 22 + TS * SC, RANK[r], 1, 190, 180, 170);
+        pinned(b, SP_SKEL_A, SP_SKEL_A, 0, d); cell(PAD + r * CW, y + 16, SC, b, TS, HT, 24);
+        text(PAD + r * CW, y + 22 + HT * SC, RANK[r], 1, 190, 180, 170);
     }
-    y += 50 + TS * SC;
+    y += 50 + HT * SC;
     text(PAD, y, "THE RATS: THE SMALL HAT, AT THREE TIMES; THEN A SIDE PASSAGE'S SIZE (HALF), AT SIX TIMES", 1, 233, 194, 76);
-    for (int i = 0; i < 4; i++) { pinned(b, RT[i].spr, RT[i].front, 1, -1); cell(PAD + i * CW, y + 16, SC, b, TS, TS, 24); text(PAD + i * CW, y + 22 + TS * SC, RT[i].name, 1, 190, 180, 170); }
-    pinned(b, SP_RAT_SA, SP_RAT_A, 1, -1); half(PAD + 4 * CW, y + 16, 6, b, 24); text(PAD + 4 * CW, y + 22 + TS * SC, "RAT, HALF", 1, 190, 180, 170);
-    pinned(b, SP_SKEL_SA, SP_SKEL_A, 0, -1); half(PAD + 5 * CW + 30, y + 16, 6, b, 24); text(PAD + 5 * CW + 30, y + 22 + TS * SC, "SKELETON, HALF", 1, 190, 180, 170);
-    y += 50 + TS * SC;
+    for (int i = 0; i < 4; i++) { pinned(b, RT[i].spr, RT[i].front, 1, -1); cell(PAD + i * CW, y + 16, SC, b, TS, HT, 24); text(PAD + i * CW, y + 22 + HT * SC, RT[i].name, 1, 190, 180, 170); }
+    pinned(b, SP_RAT_SA, SP_RAT_A, 1, -1); half(PAD + 4 * CW, y + 16, 6, b, 24); text(PAD + 4 * CW, y + 22 + HT * SC, "RAT, HALF", 1, 190, 180, 170);
+    pinned(b, SP_SKEL_SA, SP_SKEL_A, 0, -1); half(PAD + 5 * CW + 30, y + 16, 6, b, 24); text(PAD + 5 * CW + 30, y + 22 + HT * SC, "SKELETON, HALF", 1, 190, 180, 170);
+    y += 50 + HT * SC;
     text(PAD, y, "A SKELETON FALLS: ITS HAT FLOATS DOWN AFTER IT, SWAYING, AND COMES TO REST ON THE BONES (AT THREE TIMES)", 1, 233, 194, 76);
     {
         static const int FR[7] = { SP_SKEL_A, SP_SKEL_D1, SP_SKEL_D2, SP_SKEL_D3, SP_SKEL_D3, SP_SKEL_D3, SP_SKEL_D3 };
@@ -165,14 +197,15 @@ int main(int argc, char **argv) {
         for (int k = 0; k < 7; k++) {
             float t = k / 6.0f, ease = t * t * (3 - 2 * t);
             float hx = hx0 + (hx1 - hx0) * ease + 5.0f * sinf(t * 7.0f) * (1 - t), hy = hy0 + (hy1 - hy0) * ease;
-            for (int xx = 0; xx < TS; xx++) for (int yy = 0; yy < TS; yy++) b[yy * TS + xx] = crawl_spr[FR[k]][xx * TS + yy];
+            memset(b, C_CLEAR, sizeof b);
+            for (int xx = 0; xx < TS; xx++) for (int yy = 0; yy < TS; yy++) b[(yy + OY) * TS + xx] = crawl_spr[FR[k]][xx * TS + yy];
             if (k == 0) pinned(b, SP_SKEL_A, SP_SKEL_A, 0, -1);
-            else hat(b, TS, TS, hx, hy, 5.5f, 7, (k & 1) ? -1 : 1, NULL);   /* it rocks as it falls */
-            cell(PAD + k * CW, y + 16, SC, b, TS, TS, 24);
+            else { g_bounce = (k < 6) ? sinf(k * 1.9f) : 0; hat(b, TS, HT, hx, hy + OY, 5.5f, 7, (k & 1) ? -1 : 1, NULL); }   /* it rocks as it falls, its tail swinging */
+            cell(PAD + k * CW, y + 16, SC, b, TS, HT, 24);
         }
         static const char *LAB[7] = { "STRUCK", "FALLING", "", "", "", "", "AT REST" };
-        for (int k = 0; k < 7; k++) text(PAD + k * CW, y + 22 + TS * SC, LAB[k], 1, 190, 180, 170);
-        y += 50 + TS * SC;
+        for (int k = 0; k < 7; k++) text(PAD + k * CW, y + 22 + HT * SC, LAB[k], 1, 190, 180, 170);
+        y += 50 + HT * SC;
     }
     text(PAD, y, "THE MERCHANT: THE LARGE HAT BETWEEN HER EARS, PINNED FROM HER EYES; AT TWO TIMES, WITHOUT AND WITH", 1, 233, 194, 76);
     static uint8_t cat[CAT_W * CAT_H];
@@ -180,6 +213,7 @@ int main(int argc, char **argv) {
     cell(PAD, y + 16, 2, cat, CAT_W, CAT_H, 24);
     EyeAt ce = { 2, { (int8_t)(crawl_cat_eye[0][0] + 1), (int8_t)(crawl_cat_eye[1][0] + 1) }, { (int8_t)crawl_cat_eye[0][1], (int8_t)crawl_cat_eye[1][1] } };
     float ccx = (crawl_cat_ear[0][2] + crawl_cat_ear[1][0]) * 0.5f;      /* between the ears */
+    g_bounce = 0;
     hat(cat, CAT_W, CAT_H, ccx, crawl_cat_eye[0][1] - 11.0f, 9, 12, 1, &ce);
     cell(PAD + CAT_W * 2 + 30, y + 16, 2, cat, CAT_W, CAT_H, 24);
     y += 40 + CAT_H * 2;
