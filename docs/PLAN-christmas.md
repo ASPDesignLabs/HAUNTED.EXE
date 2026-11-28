@@ -32,19 +32,20 @@ skeleton falls the hat leaves the head and drifts down with a sway to the top of
 
 The hat follows the owner's photograph (second try): no brim, a thick cuff of white fur wrapped round the head and frayed at its
 edges, in a cool white so it never reads as bone; a soft red bag slumping over to one side; a long tail hanging beside the head
-with a fluffy pompom about the cuff's height. The tail bounces: it swings with the walking frames and as a fallen hat drifts. In
+with a fluffy pompom about the cuff's height. The tail bounces: it swings with the walking frames. While a fallen hat drifts down its tail and pompom are blown up above the
+bag, for the comedy of it (the owner's word); landed on the bones, the hat lies as worn. In
 the game the hat is drawn as its own small overlay pinned to the creature, so it may rise above the creature's picture (a
 skeleton's skull is a row from the top of its 64).
 
 ## Open
 
-- The hats' sheet: approval of the second try (`media/sheets/christmas/hats_draft2.png`, `build/hatmock out.png`).
+- The hats approved ("Looks great!"), with the falling tail lifted (`media/sheets/christmas/hats_draft3.png`, `build/hatmock out.png`).
 - Other creatures with a head and recorded eyes could take a hat the same way at no cost; only the skeletons, the rats and the
   merchant are asked for.
 
 ## Steps (proposed; each new piece of art as a sheet first)
 
-0. The trees' sheet approved (done); the hats' sheet.
+0. The trees' and the hats' sheets approved (done).
 1. The switch: the date's test, the HELP toggle, one flag the art and the game read.
 2. Sheets: wreaths (each run's stone, lit and cold if events snuff them), presents by rank, snow tops and the snow layer.
 3. The art in the game behind the flag; the dream's log unchanged with it off.
@@ -63,3 +64,5 @@ skeleton's skull is a row from the top of its 64).
   owner's look.
 - 28 November 2026: the owner turned down the first hats (they had a brim) and sent a photograph; the second try is a fur cuff, a
   slumping bag and a bouncing tail with its pompom, drawn as an overlay with room above the head. Waiting on the owner's look.
+- 28 November 2026: the second hats approved; at the owner's word the falling hat's tail is now blown up above it until it lands
+  (`hats_draft3.png`). Next: step 1, the switch.

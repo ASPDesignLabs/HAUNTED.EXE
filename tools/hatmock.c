@@ -52,7 +52,7 @@ static uint8_t shd(int ramp, float v) { int i = (int)(v * 15.0f + 0.5f); return 
 static uint8_t fur(float v) {                                          /* white fur: a cool white, so it never reads as bone */
     return v > 0.84f ? (uint8_t)(R_GHOST + 15) : v > 0.72f ? (uint8_t)(R_GHOST + 14) : v > 0.60f ? (uint8_t)(R_STONE + 15) : (uint8_t)(R_STONE + 12);
 }
-static float g_bounce;                                                  /* the tail's swing: -1 to 1, from the frame */
+static float g_bounce, g_lift;                                       /* g_lift: 1 while it falls, the tail blown up by the air */                                                  /* the tail's swing: -1 to 1, from the frame */
 static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, const EyeAt *keep) {
     uint8_t *hb = malloc((size_t)W * H); memset(hb, C_CLEAR, (size_t)W * H);
     float bt = w < 4 ? 2.0f : w < 7 ? 3.0f : 5.0f;                       /* the cuff's depth */
@@ -60,7 +60,8 @@ static void hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, 
     float top = by - bt + 1;                                             /* the cuff's top edge at the middle */
     /* the bag: discs along a bent line, puffed where it leaves the cuff, thinning to a tail that hangs */
     float x0 = cx, y0 = top + 0.5f, x1 = cx - flop * w * 0.35f, y1 = top - h * 1.35f;
-    float x2 = cx + flop * (w + 2.5f + 1.2f * g_bounce * flop), y2 = by + 0.5f + 0.8f * fabsf(g_bounce);
+    float x2 = cx + flop * (w + 2.5f + 1.2f * g_bounce * flop + 1.5f * g_lift), y2 = by + 0.5f + 0.8f * fabsf(g_bounce);
+    y2 += (top - h * 1.25f - y2) * g_lift;                              /* falling, the tail streams up above the bag */
     float xm = cx + flop * w * 0.9f, ym = top - h * 0.55f;               /* where it folds over */
     for (int i = 0; i <= 300; i++) {
         float t = i / 300.0f, ax, ay;
@@ -186,7 +187,7 @@ int main(int argc, char **argv) {
     pinned(b, SP_RAT_SA, SP_RAT_A, 1, -1); half(PAD + 4 * CW, y + 16, 6, b, 24); text(PAD + 4 * CW, y + 22 + HT * SC, "RAT, HALF", 1, 190, 180, 170);
     pinned(b, SP_SKEL_SA, SP_SKEL_A, 0, -1); half(PAD + 5 * CW + 30, y + 16, 6, b, 24); text(PAD + 5 * CW + 30, y + 22 + HT * SC, "SKELETON, HALF", 1, 190, 180, 170);
     y += 50 + HT * SC;
-    text(PAD, y, "A SKELETON FALLS: ITS HAT FLOATS DOWN AFTER IT, SWAYING, AND COMES TO REST ON THE BONES (AT THREE TIMES)", 1, 233, 194, 76);
+    text(PAD, y, "A SKELETON FALLS: ITS HAT FLOATS DOWN, SWAYING, ITS TAIL BLOWN UP; LANDED ON THE BONES IT LIES AS WORN (AT THREE TIMES)", 1, 233, 194, 76);
     {
         static const int FR[7] = { SP_SKEL_A, SP_SKEL_D1, SP_SKEL_D2, SP_SKEL_D3, SP_SKEL_D3, SP_SKEL_D3, SP_SKEL_D3 };
         int top = TS - 1, lx = 0, rx = 0, n = 0;                          /* where the bones come to rest: the heap's top, its middle */
@@ -200,7 +201,7 @@ int main(int argc, char **argv) {
             memset(b, C_CLEAR, sizeof b);
             for (int xx = 0; xx < TS; xx++) for (int yy = 0; yy < TS; yy++) b[(yy + OY) * TS + xx] = crawl_spr[FR[k]][xx * TS + yy];
             if (k == 0) pinned(b, SP_SKEL_A, SP_SKEL_A, 0, -1);
-            else { g_bounce = (k < 6) ? sinf(k * 1.9f) : 0; hat(b, TS, HT, hx, hy + OY, 5.5f, 7, (k & 1) ? -1 : 1, NULL); }   /* it rocks as it falls, its tail swinging */
+            else { g_bounce = (k < 6) ? sinf(k * 1.9f) * 0.6f : 0; g_lift = k < 6 ? 1.0f : 0; hat(b, TS, HT, hx, hy + OY, 5.5f, 7, (k & 1) ? -1 : 1, NULL); g_lift = 0; }   /* it rocks as it falls, its tail blown up; landed, it lies as worn */
             cell(PAD + k * CW, y + 16, SC, b, TS, HT, 24);
         }
         static const char *LAB[7] = { "STRUCK", "FALLING", "", "", "", "", "AT REST" };
