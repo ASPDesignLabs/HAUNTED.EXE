@@ -7,7 +7,8 @@
 #define SD_MOBS 40
 #define SD_SHOTS 40
 #define SD_STEP (1.0f / 240.0f)                                    /* the physics' fixed step, so a run comes out the same */
-#define SD_VIEW_H 156                                              /* the view over the status bar */
+#define SD_VIEW_H 200                                              /* the view: the whole screen, its own panels over it (2j; 156 over the crypt's bar till then) */
+#define SD_CAM_Y 124                                               /* the caster this far down the view, under the panels */
 #define SD_LIVES 3
 #define SD_LIFE_PRICE 500                                          /* at the merchant's (step 11) */
 #define SD_HW 5.0f                                                 /* the caster's box: half its width, its height, crouched */
@@ -37,7 +38,7 @@ typedef struct { int alive, kind, rank, thing, face, fly, state, way, act, next,
 typedef struct { int alive, kind, sp, el, tier, foe, from; float x, y, vx, vy, life, dmg, g; } SdShot;   /* from: the kind that threw it */
 typedef struct { float x, y, px, py, s; int dir; float wait; } SdPlat;   /* where it is (its top's left), where it was; s along its way */
 typedef struct { int state; float t, dy, vy; } SdFall;             /* 0 in place, 1 shaking, 2 falling, 3 gone */
-typedef struct { int left, right, run, jump, jump_hit, down, up_hit, cast, cast_hit; } SdIn;
+typedef struct { int left, right, run, jump, jump_hit, down, up_hit, cast, cast_hit, up; } SdIn;   /* up: held (a chain climbed) */
 
 static SdLevel SDL[SD_SIDES];                                      /* each read once, when first walked into */
 static int sdl_read[SD_SIDES];
@@ -47,7 +48,8 @@ static struct {
     float t;                                                       /* its own clock: the crypt's waits */
     uint32_t rs;                                                   /* its own dice: the crypt's are left as they were */
     float x, y, vx, vy;                                            /* the caster: the middle of its feet, in pixels */
-    int face, ground, crouch, on_plat, drop;
+    int face, ground, crouch, on_plat, drop, on_body, climb;      /* on_body: a press or a sarcophagus stood on; climb: the chain held, -1 */
+    int on_cut;                                                    /* stood on a slope (2k) */
     float coyote, jbuf, anim, cast_t, cd, inv_t, hurt_t, pois_k, held, in_t, pois_t;   /* held: the flask drawn back; pois_t: the poison's clock */
     int frame, dying, leaving, out_link, out_goal, holding;
     float aim_d, aim_dy;                                           /* the flask held: how far ahead it lands, and how far below the hand */
@@ -67,6 +69,7 @@ static struct {
     uint8_t tr_on[SD_TRIGS], tr_was[SD_TRIGS]; float tr_t[SD_TRIGS];
     int hz_ph[SD_HAZ], hz_at[SD_HAZ], hz_n[SD_HAZ], hz_in[SD_HAZ]; float hz_t[SD_HAZ], hz_k[SD_HAZ], hz_bite[SD_HAZ];
     float silence_t, hold_t;
+    int foe; float foe_t, foe_lag, hp_lag;                         /* the panels (2j): the creature shown, how long yet, the HP behind */
 } SD;
 static struct {                                                    /* what stays done for the rest of the crypt level's visit */
     int stamp;
@@ -188,8 +191,93 @@ static int sd_gate_at(int tx, int ty);                             /* side_works
 static int sd_in_current_poison(float x, float y);
 static void sd_fx_ignite(float x, float y);                     /* side_fx.c */
 static void sd_works_build(void); static void sd_waters(float dt); static void sd_items(float dt); static void sd_trigs(float dt); static void sd_traps(float dt);
-static int sd_solid(int tx, int ty) { return sd_solid_ch(sd_tile(tx, ty)) || sd_fall_at(tx, ty) >= 0 || sd_gate_at(tx, ty); }
+/* the kit (side_kit.c): its tiles solid now (bell stones, ghost stone, cracked masonry, belts), and what is solid and moves (a press's
+ * head, a sarcophagus), each a box in pixels */
+static uint8_t KSOL[SD_H][SD_W];
+#define SD_BODIES 32
+static struct { int n; struct { int thing, tomb; float x, y, w, h, px, py; } b[SD_BODIES]; } KB;
+static int sd_body_at(float x0, float y0, float x1, float y1, int skip);
+static void sd_kit_build(void); static void sd_kit(float dt); static void sd_kit_after(float dt); static int sd_kit_act(int target, int verb, int back);
+static void sd_kit_block_x(float dx); static void sd_kit_block_y(float prev, float dy); static int sd_kit_on_body(void); static void sd_kit_ride(void);
+static int sd_kit_climb(float dt); static float sd_kit_belt_under(float x, float y); static int sd_kit_slate_under(void); static int sd_kit_web(float x, float y, float h);
+static int sd_kit_web_at(float x, float y); static void sd_kit_burn(float x, float y); static void sd_kit_struck(int tx, int ty); static void sd_kit_burst(float x, float y);
+static int sd_kit_bell_hit(float x, float y); static void sd_kit_beam(float x0, float y, float x1); static int sd_kit_use(void); static int sd_kit_pressed(int i, int *is_kit);
+static void sd_verm_build(void); static void sd_verm(float dt); static void sd_verm_burst(float bx, float by); static void sd_verm_beam(float x0, float y0, float x1);
+static int sd_solid(int tx, int ty) {
+    return sd_solid_ch(sd_tile(tx, ty)) || sd_fall_at(tx, ty) >= 0 || sd_gate_at(tx, ty) || (tx >= 0 && ty >= 0 && tx < SD.L->w && ty < SD.L->h && KSOL[ty][tx]);
+}
 static int sd_floor_px(float px) { return (int)floorf(px / SD_TILE); }
+/* ---- slopes (2k): a stone tile cut to a wedge. sd_solid still calls it stone, so whatever was not taught them meets it as a block;
+ * the caster, the dead that walk, what is thrown and the dream ask sd_solid_open (stone uncut), sd_solid_pt (at a pixel) and the
+ * surfaces ---- */
+static int16_t SDCG[SD_H][SD_W];                                   /* 1 + the cut on a tile, 0 none: laid as a passage is entered */
+static void sd_cuts_build(void) {
+    const SdLevel *L = SD.L;
+    for (int y = 0; y < L->h; y++) memset(SDCG[y], 0, sizeof SDCG[y][0] * (size_t)L->w);
+    for (int k = 0; k < L->ncut; k++) SDCG[L->cut[k].y][L->cut[k].x] = (int16_t)(k + 1);
+}
+static const SdCut *sd_cut_at(int tx, int ty) {
+    if (!SD.L->ncut || tx < 0 || ty < 0 || tx >= SD.L->w || ty >= SD.L->h || !SDCG[ty][tx] || !sd_solid_ch(SD.L->t[ty][tx]) || SD.L->t[ty][tx] == '*') return NULL;
+    return &SD.L->cut[SDCG[ty][tx] - 1];
+}
+static float sd_cut_h(const SdCut *c, float u) { return clampf((float)c->l + (float)(c->r - c->l) * u / (float)SD_TILE, 0.0f, (float)SD_TILE); }
+static float sd_cut_rise(const SdCut *c, float u) {                /* the floor's rise a pixel rightward there; 0 where it is held flat */
+    float h = (float)c->l + (float)(c->r - c->l) * u / (float)SD_TILE;
+    return h <= 0.0f || h >= (float)SD_TILE ? 0.0f : (float)(c->r - c->l) / (float)SD_TILE;
+}
+static int sd_solid_open(int tx, int ty) { return sd_solid(tx, ty) && !sd_cut_at(tx, ty); }   /* stone, and uncut */
+static int sd_solid_pt(float x, float y) {                         /* stone at this pixel, a cut's wedge as it is */
+    int tx = sd_floor_px(x), ty = sd_floor_px(y);
+    const SdCut *c = sd_cut_at(tx, ty);
+    if (!c) return sd_solid(tx, ty);
+    float h = sd_cut_h(c, x - (float)(tx * SD_TILE)), v = y - (float)(ty * SD_TILE);
+    return c->ceil ? v < h : v >= (float)SD_TILE - h;
+}
+static int sd_floor_surf(float x, float ya, float yb, float *s) {  /* the first floor under x from ya down to yb: a slope, or the top
+                                                                      of stone with room over it; 1 if there is one */
+    int tx = sd_floor_px(x);
+    for (int ty = sd_floor_px(ya); ty <= sd_floor_px(yb); ty++) {
+        const SdCut *c = sd_cut_at(tx, ty);
+        float y;
+        if (c) {
+            float h = sd_cut_h(c, x - (float)(tx * SD_TILE));
+            if (h <= 0.0f) continue;
+            y = c->ceil ? (float)(ty * SD_TILE) : (float)((ty + 1) * SD_TILE) - h;
+            if (c->ceil && sd_solid_pt(x, y - 0.5f)) continue;
+        } else if (sd_solid(tx, ty)) {
+            if (sd_solid_pt(x, (float)(ty * SD_TILE) - 0.5f)) continue;   /* (stone over it: no floor here) */
+            y = (float)(ty * SD_TILE);
+        } else continue;
+        if (y >= ya && y <= yb) { *s = y; return 1; }
+    }
+    return 0;
+}
+static int sd_roof_surf(float x, float ya, float yb, float *s) {   /* the first roof over x from yb up to ya: a hanging slope, or the
+                                                                      underside of stone; 1 if there is one */
+    int tx = sd_floor_px(x);
+    for (int ty = sd_floor_px(yb); ty >= sd_floor_px(ya); ty--) {
+        const SdCut *c = sd_cut_at(tx, ty);
+        float y;
+        if (c) {
+            float h = sd_cut_h(c, x - (float)(tx * SD_TILE));
+            if (h <= 0.0f) continue;
+            y = c->ceil ? (float)(ty * SD_TILE) + h : (float)((ty + 1) * SD_TILE);
+        } else if (sd_solid(tx, ty)) y = (float)((ty + 1) * SD_TILE);
+        else continue;
+        if (sd_solid_pt(x, y + 0.5f)) continue;                    /* (stone under it: no roof here) */
+        if (y >= ya && y <= yb) { *s = y; return 1; }
+    }
+    return 0;
+}
+static float sd_slope_under(float x, float y) {                    /* the rise of the slope the feet are on there, 0 none */
+    for (int ty = sd_floor_px(y - 0.5f); ty <= sd_floor_px(y + 0.5f); ty++) {
+        const SdCut *c = sd_cut_at(sd_floor_px(x), ty);
+        if (!c || c->ceil) continue;
+        float u = x - (float)(sd_floor_px(x) * SD_TILE), s = (float)((ty + 1) * SD_TILE) - sd_cut_h(c, u);
+        if (fabsf(s - y) < 1.0f) return sd_cut_rise(c, u);
+    }
+    return 0.0f;
+}
 static float sd_flow_k(const SdThing *t) { return SD.fk[t - SD.L->th]; }   /* how full a flow is now (side_works.c keeps it) */
 static float sd_flow_top(const SdThing *t) { return (float)((t->y + t->h) * SD_TILE) - sd_flow_k(t) * (float)(t->h * SD_TILE); }
 static int sd_in_poison(float x, float y, float top) {             /* any of the box in standing poison or a flow that is up */
@@ -254,7 +342,7 @@ static void sd_life_lost(void);
 static int sd_fx_ward(void);
 static float sd_knock = 1.0f;                                      /* the next hurt's throw, of TUNING's (a small biter's is light) */
 static void sd_hurt(float dmg, int el, float from_x) {
-    if (SD.dying || SD.inv_t > 0.0f || dmg <= 0.0f || sd_fx_ward()) { sd_knock = 1.0f; return; }   /* (the ward: untouchable) */
+    if (SD.dying || SD.inv_t > 0.0f || dmg <= 0.0f || sd_fx_ward() || PDBG.invuln) { sd_knock = 1.0f; return; }   /* (PDBG: PLAY's testing) */   /* (the ward: untouchable) */
     const Gear *g = &RUN.gear;
     int phys = el == EL_PHYS;
     float d = dmg;
@@ -275,17 +363,35 @@ static void sd_hurt(float dmg, int el, float from_x) {
     G.hp = 0; SD.dying = 1; SD.die_t = 0.0f; SD.vx *= 0.4f;
     sd_death_sfx(0);
 }
+/* a slope met at the box's leading edge (2k): a floor too steep to walk onto (more than forty-five degrees over half the box), or met in
+ * the air well above the feet; a hanging slope at the head's height. Stopped, the step is undone; in the air, a roof only just met
+ * pushes the head down instead */
+static void sd_cut_block_x(float dx) {
+    float h = sd_box_h(), xe = SD.x + (dx > 0.0f ? SD_HW - 0.01f : -SD_HW), s;
+    int hit = 0;
+    if (sd_cut_at(sd_floor_px(xe), sd_floor_px(SD.y - 0.5f)) || sd_cut_at(sd_floor_px(xe), sd_floor_px(SD.y - h * 0.5f)) || sd_cut_at(sd_floor_px(xe), sd_floor_px(SD.y - h + 0.5f)))
+        if (sd_floor_surf(xe, SD.y - h, SD.y - 0.01f, &s) && s < SD.y - (SD.ground ? SD_HW + 1.5f : 4.0f)) hit = 1;
+    if (!hit && sd_roof_surf(xe, SD.y - h - SD_TILE, SD.y - 1.0f, &s) && s > SD.y - h && sd_cut_at(sd_floor_px(xe), sd_floor_px(s - 0.01f))) {
+        if (!SD.ground && s - (SD.y - h) < 3.0f) SD.y = s + h; else hit = 1;
+    }
+    if (hit) { SD.x -= dx; SD.vx = 0.0f; }
+}
 static void sd_move_x(float dx) {
     float h = sd_box_h();
     SD.x += dx;
     int r0 = sd_floor_px(SD.y - h), r1 = sd_floor_px(SD.y - 0.5f);
+    int step = SD.ground && SD.on_cut;                             /* on a slope: the stone at its top is walked onto, not into (2k) */
+    #define SD_STEPPED(c, r) (step && (r) == r1 && (float)((r) * SD_TILE) >= SD.y - (SD_HW + 1.5f))
     if (dx > 0.0f) {
         int c = sd_floor_px(SD.x + SD_HW - 0.01f);
-        for (int r = r0; r <= r1; r++) if (sd_solid(c, r)) { SD.x = (float)(c * SD_TILE) - SD_HW; SD.vx = 0.0f; break; }
+        for (int r = r0; r <= r1; r++) if (sd_solid_open(c, r) && !SD_STEPPED(c, r)) { SD.x = (float)(c * SD_TILE) - SD_HW; SD.vx = 0.0f; break; }
     } else if (dx < 0.0f) {
         int c = sd_floor_px(SD.x - SD_HW);
-        for (int r = r0; r <= r1; r++) if (sd_solid(c, r)) { SD.x = (float)((c + 1) * SD_TILE) + SD_HW; SD.vx = 0.0f; break; }
+        for (int r = r0; r <= r1; r++) if (sd_solid_open(c, r) && !SD_STEPPED(c, r)) { SD.x = (float)((c + 1) * SD_TILE) + SD_HW; SD.vx = 0.0f; break; }
     }
+    #undef SD_STEPPED
+    if (dx != 0.0f && SD.L->ncut) sd_cut_block_x(dx);
+    if (dx != 0.0f && KB.n) sd_kit_block_x(dx);                    /* a press's head, a sarcophagus (pushed) */
 }
 static void sd_move_y(float dy) {
     float prev = SD.y, h = sd_box_h();
@@ -296,25 +402,35 @@ static void sd_move_y(float dy) {
         float top = (float)(r * SD_TILE);
         for (int c = c0; c <= c1; c++) {
             int ch = sd_tile(c, r);
-            if (sd_solid(c, r) || (ch == '=' && !SD.drop && prev <= top + 0.5f)) {
-                if (prev <= top + 0.5f || sd_solid(c, r)) { SD.y = top; SD.vy = 0.0f; SD.ground = 1; SD.on_plat = -1; break; }
+            if (sd_solid_open(c, r) || (ch == '=' && !SD.drop && prev <= top + 0.5f)) {
+                if (prev <= top + 0.5f || sd_solid_open(c, r)) { SD.y = top; SD.vy = 0.0f; SD.ground = 1; SD.on_plat = -1; SD.on_body = -1; break; }
             }
         }
+        float sl;                                                  /* onto a slope, under the middle of the feet (2k) */
+        if (!SD.ground && SD.L->ncut && sd_floor_surf(SD.x, prev - 0.5f, SD.y, &sl)) { SD.y = sl; SD.vy = 0.0f; SD.ground = 1; SD.on_plat = -1; SD.on_body = -1; }
         int pi; float pt;
-        if (!SD.ground && sd_on_plat(SD.x, SD.y, prev, &pi, &pt)) { SD.y = pt; SD.vy = 0.0f; SD.ground = 1; SD.on_plat = pi; }
+        if (!SD.ground && sd_on_plat(SD.x, SD.y, prev, &pi, &pt)) { SD.y = pt; SD.vy = 0.0f; SD.ground = 1; SD.on_plat = pi; SD.on_body = -1; }
     } else if (dy < 0.0f) {
         int r = sd_floor_px(SD.y - h);
-        for (int c = c0; c <= c1; c++) if (sd_solid(c, r)) { SD.y = (float)((r + 1) * SD_TILE) + h; SD.vy = 0.0f; break; }
+        for (int c = c0; c <= c1; c++) if (sd_solid_open(c, r)) { SD.y = (float)((r + 1) * SD_TILE) + h; SD.vy = 0.0f; break; }
+        if (SD.L->ncut) for (int k = -1; k <= 1; k++) {            /* a hanging slope overhead (2k) */
+            float rs;
+            if (sd_roof_surf(SD.x + (float)k * (SD_HW - 1.0f), SD.y - h, prev - h + 0.5f, &rs) && rs > SD.y - h) { SD.y = rs + h; SD.vy = 0.0f; }
+        }
     }
+    if (KB.n && !SD.ground) sd_kit_block_y(prev, dy);               /* onto a press's head or a sarcophagus, or its foot overhead */
 }
 static int sd_stands(void) {                                       /* something under the feet now */
     int c0 = sd_floor_px(SD.x - SD_HW + 0.01f), c1 = sd_floor_px(SD.x + SD_HW - 0.01f), r = sd_floor_px(SD.y + 0.5f);
     if (fmodf(SD.y, (float)SD_TILE) < 0.6f || fmodf(SD.y, (float)SD_TILE) > SD_TILE - 0.6f)
-        for (int c = c0; c <= c1; c++) if (sd_solid(c, r) || (sd_tile(c, r) == '=' && !SD.drop)) return 1;
+        for (int c = c0; c <= c1; c++) if (sd_solid_open(c, r) || (sd_tile(c, r) == '=' && !SD.drop)) return 1;
+    float sl;
+    if (SD.L->ncut && sd_floor_surf(SD.x, SD.y - 0.6f, SD.y + 0.6f, &sl)) return 1;   /* a slope (2k) */
     if (SD.on_plat >= 0) {
         const SdThing *t = &SD.L->th[SD.on_plat]; const SdPlat *p = &SD.plat[SD.on_plat];
         if (SD.x + SD_HW > p->x && SD.x - SD_HW < p->x + (float)(t->w * SD_TILE) && fabsf(SD.y - p->y) < 1.5f) return 1;
     }
+    if (SD.on_body >= 0 && sd_kit_on_body()) return 1;
     return 0;
 }
 static void sd_cast(int held_release);
@@ -325,8 +441,12 @@ static void sd_caster(float dt) {
         sd_move_x(SD.vx * dt); SD.ground = 0; sd_move_y(SD.vy * dt);
         return;
     }
+    if (sd_kit_climb(dt)) return;                                  /* on a chain: its own way of moving (side_kit.c) */
     /* riding: carried by what is under you */
     if (SD.ground && SD.on_plat >= 0) { const SdPlat *p = &SD.plat[SD.on_plat]; sd_move_x(p->x - p->px); SD.y += p->y - p->py; }
+    if (SD.ground && SD.on_body >= 0) sd_kit_ride();
+    if (SD.ground) { float carry = sd_kit_belt_under(SD.x, SD.y); if (carry != 0.0f) sd_move_x(carry * dt); }   /* a belt running */
+    int webbed = sd_kit_web(SD.x, SD.y, sd_box_h());
     int want_crouch = in->down && SD.ground;
     if (!want_crouch && SD.crouch) {                               /* up again, if there is room */
         int r = sd_floor_px(SD.y - SD_HT), c0 = sd_floor_px(SD.x - SD_HW + 0.01f), c1 = sd_floor_px(SD.x + SD_HW - 0.01f), room = 1;
@@ -338,7 +458,15 @@ static void sd_caster(float dt) {
     if (dir) SD.face = dir;
     float top = SD.crouch ? SD_CREEP : in->run ? SD_RUN : SD_WALK;
     if (SD.pois_k > 0.0f) top *= SDT[TU_WADE];                      /* wading in poison */
+    if (webbed) top *= SDT[TU_WEB];                                /* caught in a cobweb */
+    float rise = SD.ground && SD.L->ncut ? sd_slope_under(SD.x, SD.y) : 0.0f;   /* a slope (2k): slower up it, quicker down */
+    if (rise != 0.0f && dir) { float g = fminf(fabsf(rise), 1.0f); top *= (float)dir * rise > 0.0f ? 1.0f - SDT[TU_SLOPE_UP] * g : 1.0f + SDT[TU_SLOPE_DOWN] * g; }
     float want = (float)dir * top, acc = SD.ground ? (dir ? SDT[TU_ACCEL] : SDT[TU_BRAKE]) : SDT[TU_AIR];
+    if (SD.ground && sd_kit_slate_under()) acc *= SDT[TU_SLATE];    /* wet slate: slow to start and slow to stop */
+    if (fabsf(rise) > 1.5f) { want = (rise > 0.0f ? -1.0f : 1.0f) * SDT[TU_SLIDE] * 2.0f; acc = SDT[TU_ACCEL]; }   /* two in one: it will
+                                                                      not be stood on, whatever is pressed */
+    else if (fabsf(rise) > 0.99f && !dir) { want = (rise > 0.0f ? -1.0f : 1.0f) * SDT[TU_SLIDE]; acc = SDT[TU_BRAKE] * 0.25f; }   /* forty-five:
+                                                                      stood still, it slides */
     if (SD.vx < want) SD.vx = fminf(want, SD.vx + acc * dt); else if (SD.vx > want) SD.vx = fmaxf(want, SD.vx - acc * dt);
     /* the jump: a short grace off an edge, and one pressed just before landing still counts */
     SD.coyote = SD.ground ? SD_COYOTE : SD.coyote - dt;
@@ -353,34 +481,59 @@ static void sd_caster(float dt) {
         sd_jump_sfx();
     }
     if (!SD.ground) SD.vy = fminf(SD_FALL_MAX, SD.vy + (in->jump && SD.vy < 0.0f ? SD_G_HELD : SD_G) * dt);
+    if (webbed) SD.vy = clampf(SD.vy, -SD_JUMP * 0.55f, SD_FALL_MAX * SDT[TU_WEB] * 0.5f);   /* (it holds: a weak jump, a slow fall) */
     int was = SD.ground;
     sd_move_x(SD.vx * dt);
+    if (was && SD.L->ncut && SD.on_plat < 0 && SD.on_body < 0 && SD.vy >= 0.0f) {   /* along a slope, up or down it (2k) */
+        float d = fabsf(SD.vx * dt), sl;
+        if (sd_floor_surf(SD.x, SD.y - d * 2.2f - 0.6f, SD.y + d * 2.2f + 1.2f, &sl)) SD.y = sl;
+    }
     SD.ground = 0;
     if (SD.vy != 0.0f || !was) sd_move_y(SD.vy * dt);
     if (!SD.ground && was && SD.vy >= 0.0f) {                      /* walking: still on something? */
         if (sd_stands()) SD.ground = 1; else if (SD.vy == 0.0f) SD.vy = 1.0f;
     }
-    if (!SD.ground) SD.on_plat = -1;
+    if (!SD.ground) { SD.on_plat = -1; SD.on_body = -1; }
+    { float sl; SD.on_cut = SD.ground && SD.L->ncut && (sd_cut_at(sd_floor_px(SD.x), sd_floor_px(SD.y - 0.5f)) || sd_cut_at(sd_floor_px(SD.x), sd_floor_px(SD.y + 0.5f)))
+                && sd_floor_surf(SD.x, SD.y - 0.6f, SD.y + 0.6f, &sl); }
     if (SD.ground && !was && SD.vy == 0.0f) snd_sfx_ex(SFX_STEP, 0.3f, 0.5f);
 }
 
 /* ---- harm from the place ---- */
+static void sd_place_at(int link);
 static void sd_place_harm(float dt) {
     if (SD.dying) return;
     float h = sd_box_h(), top = SD.y - h;
-    for (int ty = sd_floor_px(top); ty <= sd_floor_px(SD.y - 1.0f); ty++)   /* spikes: the lower part of their tile */
-        for (int tx = sd_floor_px(SD.x - SD_HW + 1.0f); tx <= sd_floor_px(SD.x + SD_HW - 1.0f); tx++)
-            if (sd_tile(tx, ty) == '^' && SD.y > (float)(ty * SD_TILE) + 7.0f) {
-                G.blame = (Blame){ BL_HAZARD, 0, 0 };
-                sd_hurt(SDT[TU_SPIKES] * (float)G.max_hp, EL_PHYS, SD.x - (float)SD.face);
-                if (!SD.dying) { SD.vy = -200.0f; SD.ground = 0; }
-                return;
+    for (int ty = sd_floor_px(top - 1.0f); ty <= sd_floor_px(SD.y); ty++)   /* spikes: the part of their tile they stand in (2l), and a
+                                                                      spiked block touched from any side */
+        for (int tx = sd_floor_px(SD.x - SD_HW - 1.0f); tx <= sd_floor_px(SD.x + SD_HW); tx++) {
+            int ch = sd_tile(tx, ty);
+            if (!sd_spiky(ch)) continue;
+            float x0 = (float)(tx * SD_TILE), y0 = (float)(ty * SD_TILE), x1 = x0 + SD_TILE, y1 = y0 + SD_TILE;
+            float bl = SD.x - SD_HW, br = SD.x + SD_HW, inx = br > x0 + 1.0f && bl < x1 - 1.0f, iny = SD.y > y0 + 0.5f && top < y1 - 0.5f;
+            float kx = 0.0f, ky = 0.0f;                            /* the throw: away from the points */
+            if (ch == '^') { if (!(inx && iny && SD.y > y0 + 7.0f)) continue; ky = -200.0f; }
+            else if (ch == 'v') { if (!(inx && iny && top < y0 + 9.0f)) continue; ky = 60.0f; }
+            else if (ch == '<') { if (!(iny && br > x0 + 7.0f && bl < x1)) continue; kx = -SDT[TU_KNOCK_X]; }
+            else if (ch == '>') { if (!(iny && bl < x0 + 9.0f && br > x0)) continue; kx = SDT[TU_KNOCK_X]; }
+            else {                                                 /* the block: its box and the caster's touching, a pixel apart */
+                if (!(br >= x0 - 0.6f && bl <= x1 + 0.6f && SD.y >= y0 - 0.6f && top <= y1 + 0.6f)) continue;
+                float cx = x0 + 8.0f, cy = y0 + 8.0f, mx = SD.x - cx, my = (SD.y - h * 0.5f) - cy;
+                if (fabsf(my) > fabsf(mx)) ky = my < 0.0f ? -200.0f : 60.0f; else kx = (mx < 0.0f ? -1.0f : 1.0f) * SDT[TU_KNOCK_X];
             }
+            G.blame = (Blame){ BL_HAZARD, 0, 0 };
+            sd_hurt(SDT[TU_SPIKES] * (float)G.max_hp, EL_PHYS, kx != 0.0f ? SD.x - kx : SD.x - (float)SD.face);
+            if (!SD.dying) {
+                if (ky != 0.0f) { SD.vy = ky; SD.ground = 0; }
+                if (kx != 0.0f) SD.vx = kx;
+            }
+            return;
+        }
     int in = sd_in_poison(SD.x, SD.y, top);
     SD.pois_k = in ? 1.0f : 0.0f;
     if (in) {
         SD.pois_t += dt;
-        if (SD.pois_t >= SDT[TU_BITE_EVERY] && !sd_fx_ward()) {   /* a share of your health each while */
+        if (SD.pois_t >= SDT[TU_BITE_EVERY] && !sd_fx_ward() && !PDBG.invuln) {   /* a share of your health each while */
             SD.pois_t = 0.0f;
             int n = imax(1, (int)(SDT[TU_BITE] * (float)G.max_hp * (1.0f - el_resist(&RUN.gear, EL_POISON)) + 0.5f));
             G.hp -= n; snd_sfx_ex(SFX_HURT, 0.5f, 0.5f);
@@ -388,6 +541,7 @@ static void sd_place_harm(float dt) {
         }
     } else SD.pois_t = SDT[TU_BITE_EVERY] * 0.8f;                 /* the first bite comes quick (its own clock: it shared the flask's
                                                                       till 26 November, and every flask flew at four tenths) */
+    if (SD.y > (float)(SD.L->h * SD_TILE + 48) && PDBG.invuln) { sd_place_at(SD.link_in); return; }   /* PLAY's testing: back to the doorway */
     if (SD.y > (float)(SD.L->h * SD_TILE + 48)) {                  /* down past the foot: gone */
         G.hp = imax(0, G.hp); SD.dying = 1; SD.die_t = 1.0f; sd_death_sfx(1);
 #ifdef CRAWL_DEBUG
@@ -481,12 +635,57 @@ static void sd_mob_slain(SdMob *m, int sp) {
     if (!KINDS[m->kind].flags || !(KINDS[m->kind].flags & KF_UNCOUNTED)) { rec_kill(&tmp); xp_kill(&tmp); }
     gain_souls(RANK_SOULS[m->rank] * soul_share());
     sd_sfx_at(KINDS[m->kind].sfx_die, 0.8f, m->x, m->y - 8.0f);
+    if (m->kind == MOB_CRAB) {                                     /* a coin crab, caught or slain: its gold is yours (docs/PLAN-vermin.md) */
+        int it = m->thing >= 0 ? (int)SD.L->th[m->thing].f[1] : IT_COINS;
+        Item g; memset(&g, 0, sizeof g); g.alive = 1; g.type = clampi(it, IT_COINS, IT_CHEST); g.secret = 1; collect(&g);
+    }
 #ifdef CRAWL_DEBUG
     fprintf(stderr, "EVENT side_slain %s rank %d by %s t=%.2f\n", KINDS[m->kind].name, m->rank, sp >= 0 && sp < NATK ? ATK_NAME[sp] : "?", SD.t);
 #endif
 }
+/* the panels (2j): which creature the right one shows. Struck, or striking, it holds three seconds; looked at (ahead of you, near your
+ * height, nothing between) it is shown while you look and a moment after, unless one in a fight holds it. Drawing only: no dice. */
+static void sd_foe_set(int i, float secs) {
+    if (i < 0 || i >= SD_MOBS) return;
+    if (i != SD.foe && SD.foe_t > 1.0f && secs < 2.0f) return;    /* looking does not take it from a fight */
+    if (i != SD.foe || SD.foe_t <= 0.0f) SD.foe_lag = SD.mob[i].maxhp > 0.0f ? SD.mob[i].hp / SD.mob[i].maxhp : 0.0f;
+    SD.foe = i; SD.foe_t = fmaxf(SD.foe_t, secs);
+}
+static void sd_foe_kind(int kind, float x, float y) {              /* a shot's thrower: the nearest of its kind */
+    int best = -1; float bd = 1e9f;
+    for (int i = 0; i < SD_MOBS; i++) {
+        const SdMob *m = &SD.mob[i];
+        if (!m->alive || m->state == SDM_DIE || m->kind != kind) continue;
+        float d = hypotf(m->x - x, m->y - y);
+        if (d < bd) { bd = d; best = i; }
+    }
+    sd_foe_set(best, 3.0f);
+}
+static int sd_line_clear(float x0, float y0, float x1, float y1);
+static void sd_foe_watch(float dt) {
+    SD.foe_t = fmaxf(0.0f, SD.foe_t - dt);
+    int best = -1; float bd = 1e9f;
+    for (int i = 0; i < SD_MOBS; i++) {
+        const SdMob *m = &SD.mob[i];
+        if (!m->alive || m->state == SDM_DIE || (m->kind == MOB_LEECH && m->act == 21)) continue;   /* (21: a leech under its pool) */
+        float dx = m->x - SD.x;
+        if (dx * (float)SD.face < -4.0f || fabsf(dx) > 10.0f * SD_TILE || fabsf(m->y - SD.y) > 4.0f * SD_TILE) continue;
+        if (!sd_line_clear(SD.x, SD.y - 10.0f, m->x, m->y - 8.0f)) continue;
+        if (fabsf(dx) < bd) { bd = fabsf(dx); best = i; }
+    }
+    if (best >= 0) sd_foe_set(best, 1.2f);
+    float k = G.max_hp > 0 ? (float)G.hp / (float)G.max_hp : 0.0f;  /* what was lost shows dark a moment, then goes */
+    SD.hp_lag = k >= SD.hp_lag ? k : fmaxf(k, SD.hp_lag - dt * 0.35f);
+    if (SD.foe_t > 0.0f) {
+        const SdMob *m = &SD.mob[SD.foe];
+        float f = m->alive && m->state != SDM_DIE && m->maxhp > 0.0f ? fmaxf(0.0f, m->hp / m->maxhp) : 0.0f;
+        SD.foe_lag = f >= SD.foe_lag ? f : fmaxf(f, SD.foe_lag - dt * 0.35f);
+        if (!m->alive) SD.foe_t = 0.0f;
+    }
+}
 static void sd_mob_hit(SdMob *m, float dmg, int sp, int el) {
     if (m->state == SDM_DIE || !m->alive) return;
+    sd_foe_set((int)(m - SD.mob), 3.0f);
     if ((KINDS[m->kind].flags & KF_SPIRIT) && el != EL_SPIRIT) return;   /* nothing carried hurts a spirit but spirit */
     if (el >= 0 && el < NELEM) dmg *= KINDS[m->kind].weak[el];
     if (el == EL_FROST) m->slow_t = 2.0f;
@@ -498,7 +697,7 @@ static void sd_mob_hit(SdMob *m, float dmg, int sp, int el) {
 static int sd_line_clear(float x0, float y0, float x1, float y1) {
     float d = hypotf(x1 - x0, y1 - y0);
     int n = (int)(d / 4.0f) + 1;
-    for (int i = 1; i < n; i++) { float k = (float)i / (float)n; if (sd_solid(sd_floor_px(x0 + (x1 - x0) * k), sd_floor_px(y0 + (y1 - y0) * k))) return 0; }
+    for (int i = 1; i < n; i++) { float k = (float)i / (float)n; if (sd_solid_pt(x0 + (x1 - x0) * k, y0 + (y1 - y0) * k)) return 0; }
     return 1;
 }
 static void sd_mobs(float dt); static void sd_shots(float dt);   /* side_dead.c */
@@ -545,7 +744,7 @@ static void sd_flask_mark(void) {                                  /* where the 
     for (int i = 0; i < 400; i++) {
         float nx = x + vx * 0.01f, ny = y + vy * 0.01f;
         vy += SD_G * 0.01f;
-        if (sd_solid(sd_floor_px(nx), sd_floor_px(ny)) || ny > (float)(SD.L->h * SD_TILE)) break;
+        if (sd_solid_pt(nx, ny) || ny > (float)(SD.L->h * SD_TILE)) break;
         x = nx; y = ny;
     }
     SD.mark_x = x; SD.mark_y = y;
@@ -564,7 +763,7 @@ static void sd_cast(int release) {
         RUN.souls -= bfs_cost(RUN.gear.atk[AT_BFS]);
         for (int i = 0; i < SD_MOBS; i++) {
             SdMob *m = &SD.mob[i];
-            if (m->alive && m->state != SDM_DIE && fabsf(m->x - SD.camx - 160.0f) < 170.0f && fabsf(m->y - SD.camy - 78.0f) < 90.0f
+            if (m->alive && m->state != SDM_DIE && fabsf(m->x - SD.camx - 160.0f) < 170.0f && fabsf(m->y - SD.camy - (float)SD_VIEW_H * 0.5f) < (float)SD_VIEW_H * 0.5f + 12.0f
                 && !(KINDS[m->kind].flags & KF_SPIRIT)) { m->hp = 0.0f; sd_mob_slain(m, AT_BFS); }
         }
         snd_sfx_ex(SFX_IMPLODE, 1.3f, 0.5f); rumble(1.0f, 1.0f, 0.7f);
@@ -588,7 +787,7 @@ static void sd_cast(int release) {
     switch (el) {
     case EL_LIGHT: {                                               /* at once, five tiles: the first in the way, and two more near it */
         float reach = sd_reach(el) * SD_TILE, end = hx + (float)SD.face * reach;
-        for (float x = hx; fabsf(x - hx) < reach; x += (float)SD.face * 2.0f) if (sd_solid(sd_floor_px(x), sd_floor_px(hy))) { end = x; break; }
+        for (float x = hx; fabsf(x - hx) < reach; x += (float)SD.face * 2.0f) if (sd_solid_pt(x, hy)) { end = x; break; }
         SdMob *first = NULL;                                       /* the first whose picture the bolt's line crosses */
         float best = 1e9f, fx = end, fy = hy;
         for (int i = 0; i < SD_MOBS; i++) {
@@ -599,6 +798,8 @@ static void sd_cast(int release) {
             if (d < best) { best = d; first = m; fx = px; fy = py; }
         }
         SD.beam_t = 0.14f; SD.bx0 = hx; SD.by0 = hy; SD.bx1 = fx; SD.by1 = fy;
+        sd_kit_beam(hx, hy, fx);                                   /* a bell on its way rung; masonry where it stops broken */
+        sd_verm_beam(hx, hy, fx);                                  /* and vermin along it */
         if (first) {
             sd_mob_hit(first, dmg, sp, el);
             for (int hop = 0, done = 0; hop < SD_MOBS && done < 2; hop++) {   /* and on, to two whose pictures are near where it struck */
@@ -700,8 +901,10 @@ static void sd_build(void) {                                       /* the place 
     const SdLevel *L = SD.L;
     memset(SD.plat, 0, sizeof SD.plat); memset(SD.fall, 0, sizeof SD.fall);
     sd_works_build();
+    sd_cuts_build();                                               /* the slopes (2k) */
     memset(SD.mob, 0, sizeof SD.mob); memset(SD.shot, 0, sizeof SD.shot);
     sd_dead_build();
+    sd_verm_build();
     memcpy(SD.taken, SDP.taken[SD.side], sizeof SD.taken); memcpy(SD.thrown, SDP.thrown[SD.side], sizeof SD.thrown);
     for (int i = 0; i < L->nth; i++)                              /* a timed switch is never left thrown: its time began again */
         if (L->th[i].kind == SDT_SWITCH && L->th[i].f[0] > 0.0f) SD.thrown[i] = SDP.thrown[SD.side][i] = 0;
@@ -718,10 +921,10 @@ static void sd_place_at(int link) {
     for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_DOOR && (d < 0 || L->th[i].a == link)) { if (L->th[i].a == link) { d = i; break; } if (d < 0) d = i; }
     const SdThing *t = &L->th[d];
     SD.x = (float)(t->x * SD_TILE) + 8.0f; SD.y = (float)((t->y + 1) * SD_TILE);
-    SD.vx = SD.vy = 0.0f; SD.ground = 1; SD.on_plat = -1; SD.crouch = 0; SD.face = t->x < L->w / 2 ? 1 : -1;
+    SD.vx = SD.vy = 0.0f; SD.ground = 1; SD.on_plat = -1; SD.on_body = -1; SD.climb = -1; SD.crouch = 0; SD.face = t->x < L->w / 2 ? 1 : -1;
     SD.dying = 0; SD.die_t = 0.0f; SD.inv_t = 1.0f; SD.cd = 0.4f; SD.in_t = 0.0f; SD.held = 0.0f; SD.holding = 0;
     SD.camx = clampf(SD.x - 160.0f, 0.0f, fmaxf(0.0f, (float)(L->w * SD_TILE - W)));
-    SD.camy = clampf(SD.y - 100.0f, 0.0f, fmaxf(0.0f, (float)(L->h * SD_TILE - SD_VIEW_H)));
+    SD.camy = clampf(SD.y - (float)SD_CAM_Y, 0.0f, fmaxf(0.0f, (float)(L->h * SD_TILE - SD_VIEW_H)));
 }
 static int sd_enter(int side, int link, int cx, int cy) {
     if (side < 0 || side >= SD_SIDES || (side >= NSIDE_TEXT && !sdl_read[side])) return 0;   /* built in, or handed over by PLAY */
@@ -741,6 +944,7 @@ static int sd_enter(int side, int link, int cx, int cy) {
     SD.on = 1; SD.side = side; SD.link_in = link; SD.cx = cx; SD.cy = cy; SD.L = &SDL[side];
     for (int k = 0; k < NTU; k++) SDT[k] = (SD.L->tuned >> k & 1) ? SD.L->tune[k] : TUNE[k].def;   /* its own numbers, else the game's */
     SD.leaving = 0; SD.fade = 1.0f; SD.t = 0.0f;
+    SD.foe = 0; SD.foe_t = 0.0f; SD.hp_lag = G.max_hp > 0 ? (float)G.hp / (float)G.max_hp : 1.0f;
     memcpy(SD0.taken, SDP.taken[side], sizeof SD0.taken); memcpy(SD0.thrown, SDP.thrown[side], sizeof SD0.thrown);
     memcpy(SD0.slain, SDP.slain[side], sizeof SD0.slain);
     memcpy(SD0.keys, G.has_key, sizeof SD0.keys); SD0.treasure = RUN.treasure; SD0.level_treasure = G.level_treasure;
@@ -816,6 +1020,7 @@ static void sd_person(void) {
     memset(in, 0, sizeof *in);
     in->left = IN.down[KEY_A] || IN.down[KEY_LEFT];
     in->right = IN.down[KEY_D] || IN.down[KEY_RIGHT];
+    in->up = IN.down[KEY_W] || IN.down[KEY_UP];
     in->run = IN.down[KEY_SHIFT];
     in->jump = IN.down[KEY_SPACE]; in->jump_hit = IN.hit[KEY_SPACE];
     in->down = IN.down[KEY_S] || IN.down[KEY_DOWN];
@@ -826,6 +1031,7 @@ static void sd_person(void) {
         static int up_was, lb_was, rb_was;
         const uint8_t *d = IN.pad_down, *h = IN.pad_hit;
         int up = IN.ly > 0.6f || d[PAD_UP];
+        in->up |= up;
         in->left |= IN.lx < -0.3f || d[PAD_LEFT];                  /* the left stick or the pad to walk; pushed hard, or B held, to run */
         in->right |= IN.lx > 0.3f || d[PAD_RIGHT];
         in->run |= d[PAD_B] || fabsf(IN.lx) > 0.92f;
@@ -847,6 +1053,7 @@ static void sd_person(void) {
                                                                       left uses (E), as in the crypt */
         static int up_was, jump_was;
         int up = IN.ly > 0.6f, jump = 0;
+        in->up |= up;
         in->left |= IN.lx < -0.3f; in->right |= IN.lx > 0.3f;
         in->run |= fabsf(IN.lx) > 0.92f;
         in->down |= IN.ly < -0.6f;
@@ -860,6 +1067,9 @@ static void sd_update(float dt) {
     if (!SD.on) return;
     if (G.player && IN.hit[KEY_ESC]) { open_ui(UI_QUIT); return; }
     if (G.player) sd_person(); else sd_dream(dt);
+#ifdef CRAWL_DEBUG
+    if (!G.player && getenv("CRAWL_SIDESTILL")) memset(&SD.in, 0, sizeof SD.in);   /* testing: the dream stands still, for a scripted person */
+#endif
 #ifdef CRAWL_DEBUG
     static float trace_t;                                          /* CRAWL_SIDETRACE: where the caster is, twice a second */
     if (getenv("CRAWL_SIDETRACE") && (trace_t += dt) >= 0.5f) {
@@ -897,12 +1107,16 @@ static void sd_update(float dt) {
         sd_plats(st);
         sd_falls(st);
         sd_waters(st);                                             /* gates, flows, currents (side_works.c) */
+        sd_kit(st);                                                /* the kit's stones, presses, belts, sarcophagi (side_kit.c) */
         sd_caster(st);
+        sd_kit_after(st);                                          /* and the springs, landed on */
         sd_items(st);
         sd_trigs(st);
         sd_place_harm(st);
         sd_traps(st);
         sd_mobs(st);
+        sd_verm(st);                                               /* rats and spiderlings (side_vermin.c) */
+        sd_foe_watch(st);                                          /* the panels' creature (2j) */
         sd_shots(st);
         if (!SD.on) return;                                        /* (the last life went in a step) */
         in->jump_hit = 0; in->cast_hit = 0;
@@ -922,12 +1136,13 @@ static void sd_update(float dt) {
             int done = 0;
             for (int i = 0; i < SD.L->nth && !done; i++)
                 if (SD.L->th[i].kind == SDT_SWITCH && sd_at_thing(i, 12.0f, 10.0f)) { sd_throw(i); done = 1; }
+            if (!done && sd_kit_use()) done = 1;                    /* a bell rung by hand */
             int d = done ? -1 : sd_door_here();
             if (d >= 0 && SD.in_t > 0.3f) { sd_leave(SD.L->th[d].a, (SD.L->th[d].flags & SDF_GOAL) != 0); return; }
         }
     }
     /* the camera: a little ahead of where you face, kept in the map */
-    float tx = SD.x - 160.0f + (float)SD.face * SDT[TU_CAM_LEAD], ty = SD.y - 96.0f;
+    float tx = SD.x - 160.0f + (float)SD.face * SDT[TU_CAM_LEAD], ty = SD.y - (float)SD_CAM_Y;
     SD.camx += (tx - SD.camx) * fminf(1.0f, dt * 5.0f);
     SD.camy += (ty - SD.camy) * fminf(1.0f, dt * 4.0f);
     SD.camx = clampf(SD.camx, 0.0f, fmaxf(0.0f, (float)(SD.L->w * SD_TILE - W)));
@@ -938,6 +1153,7 @@ static void sd_update(float dt) {
     /* the figure's frame */
     SD.anim += dt * (fabsf(SD.vx) / 14.0f);
     if (SD.dying) SD.frame = SF_DIE0 + imin(4, (int)(SD.die_t / 0.18f));
+    else if (SD.climb >= 0) SD.frame = ((int)SD.anim & 1) ? SF_RISE : SF_APEX;   /* on a chain (a draft: the figure has no climbing frames yet) */
     else if (SD.hurt_t > 0.0f) SD.frame = SF_HURT;
     else if (SD.cast_t > 0.0f || SD.holding) SD.frame = SD.cast_t > 0.15f ? SF_CAST1 : SF_CAST0;
     else if (!SD.ground) SD.frame = SD.vy < -60.0f ? SF_RISE : SD.vy < 60.0f ? SF_APEX : SF_FALL;
@@ -983,6 +1199,10 @@ int crawl_side_text(int n, const char *text, char *err, int nerr) {
 }
 void crawl_side_now(int n, int level);                             /* a new run begins on level, and goes straight into passage n */
 void crawl_side_now(int n, int level) { g_side_now = n >= 0 && n < SD_SIDES ? n : -1; g_side_level = level < 1 ? 1 : level; }
+void crawl_play_debug(int rank, int invuln, int straight, int level);   /* the World Editor's PLAY's testing (2j), before the run begins */
+void crawl_play_debug(int rank, int invuln, int straight, int level) {
+    PDBG.rank = clampi(rank, 0, 120); PDBG.invuln = invuln != 0; PDBG.straight = straight != 0; PDBG.level = clampi(level, 0, 999); PDBG.took = 0;
+}
 void crawl_side_tune(int k, float v);                              /* the World Editor's sliders while it plays: one number, now */
 void crawl_side_tune(int k, float v) {
     if (k < 0 || k >= NTU) return;

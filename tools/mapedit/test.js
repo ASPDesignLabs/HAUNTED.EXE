@@ -195,6 +195,25 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
     grouped.forEach(g => { if (!DATA.rooms.includes(g)) fail(`the list names ${g}, which the game does not have`); });
     console.log(`rooms by run: ${C.ROOM_RUNS.map(r => r.length).join(' + ')} + ${C.ROOM_ANY.length} of any run = ${DATA.rooms.length} types`);
 }
+/* the coin crab's way (docs/PLAN-vermin.md): a crab two cells from the start, its way six cells on along the floor; written, checked, and
+ * kept as the fixture the game's side plays (HOST_DRAWN) */
+{
+    const m = C.sampleEvents(), cells = C.compose(DATA, m).cells, s = cells.indexOf('S'), prev = new Map([[s, -1]]), q = [s];
+    while (q.length) { const i = q.shift(), x = i % C.N, y = (i / C.N) | 0;
+        for (const [dx, dy] of C.DIRS) { const j = C.idx(x + dx, y + dy); if (!prev.has(j) && C.inMap(x + dx, y + dy) && '.+'.includes(cells[j])) { prev.set(j, i); q.push(j); } } }
+    let far = s; for (const [j] of prev) { let n = 0; for (let k = j; k >= 0; k = prev.get(k)) n++; if (n === 9) { far = j; break; } }
+    const way = []; for (let k = far; k >= 0; k = prev.get(k)) way.unshift([k % C.N, (k / C.N) | 0]);
+    m.things.push({ id: m.next++, t: 'dead', k: 'MOB_CRAB', x: way[2][0] + 0.5, y: way[2][1] + 0.5, path: way.slice(3) });
+    const x = C.exportDrawn(DATA, m, 3).text, errs = C.check(DATA, m).filter(c => c.sev === 'error');
+    ['DRAWN3_STEP[]', 'DT_DEAD, MOB_CRAB', `NULL, 0, NULL, 0, NULL, 0, NULL, DRAWN3_STEP, ${way.length - 3} }`].forEach(k => { if (!x.includes(k)) fail('the crab\'s export lacks ' + k); });
+    if (errs.length) fail('the crab\'s level has errors: ' + errs.map(c => c.msg).join('; '));
+    const skip = JSON.parse(JSON.stringify(m)); skip.things[skip.things.length - 1].path.splice(1, 2);
+    if (!C.check(DATA, skip).some(c => c.msg.includes('skips cells'))) fail('a crab\'s way that skips cells should be warned of');
+    const bare = JSON.parse(JSON.stringify(m)); delete bare.things[bare.things.length - 1].path;
+    if (C.exportDrawn(DATA, bare, 3).text.includes('_STEP')) fail('a crab with no way should write none');
+    fs.writeFileSync(path.join(__dirname, 'fixtures', 'crab.c'), x);
+    console.log(`coin crab: its way ${way.length - 3} cells; ${errs.length} errors; the fixture written`);
+}
 /* side passages (docs/PLAN-side.md): each built in read and written back letter for letter; a new one, its export read back; the
  * crypt's side doorway; the reader refusing what the game would. The files under fixtures/ are for the harness's HOST_SIDE. */
 {
@@ -260,6 +279,68 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
         const q = SC.parse(head + l + '\n', ids); if (!q.error || !re.test(q.error)) fail(`"${l}" should be refused: ${q.error || 'it was read'}`);
     });
     console.log('side passages: timed switches, ledges and blocks off at the start, powerups');
+}
+/* small things that move (docs/PLAN-vermin.md): rats, spiderlings, a hopper's span, a leech, a coin crab's gold and way, read and
+ * written back; the reader refusing what the game would; a crab's way through stone refused */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_small.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_small: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_small does not read back letter for letter');
+        const cs = SC.check(r.map).filter(c => c.sev === 'error'); if (cs.length) fail('side_small: ' + cs[0].msg);
+        const v = r.map.things.filter(t => t.k === 'vermin').map(t => t.what).join(), hop = r.map.things.find(t => t.kind === 'MOB_HOPPER'), crab = r.map.things.find(t => t.kind === 'MOB_CRAB');
+        if (v !== 'RAT,RAT,LING,LING') fail('side_small: the vermin were read as ' + v);
+        if (!hop || hop.span !== 2 || !crab || crab.gold !== 'IT_GEMS' || crab.cells.length !== 9) fail("side_small: the hopper's span or the crab's gold and way were not read");
+        const thru = JSON.parse(JSON.stringify(r.map)); thru.things.find(t => t.kind === 'MOB_CRAB').cells.push([45, 8]);
+        if (!SC.check(thru).some(c => c.sev === 'error' && /through stone/.test(c.msg))) fail("a crab's way through stone should be refused");
+    }
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y === 9 ? '#' : '#' + ','.repeat(18) + '#').padEnd(20, '#')}"`).join('\n') + '\nDOOR 1 8 0\n';
+    [['VERMIN 4 8 BAT', /RAT or a LING/], ['CPATH 4 8', /before any coin crab/], ['MOB 4 8 MOB_HOPPER SPAN 40', /0 to 30/], ['MOB 4 8 MOB_CRAB GOLD IT_KEY', /not gold/]].forEach(([l, re]) => {
+        const q = SC.parse(head + l + '\n', ids); if (!q.error || !re.test(q.error)) fail(`"${l}" should be refused: ${q.error || 'it was read'}`);
+    });
+    console.log('side passages: small things that move read back; the crab\'s way checked');
+}
+/* slopes (docs/PLAN-side.md, 2k): every grade, floor and hanging, read and written back; the pieces each grade lays; the reader refusing
+ * a cut on open air, heights that cut nothing, two on one tile; a cut left on a tile painted over refused by the checks */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_slopes.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_slopes: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_slopes does not read back letter for letter');
+        const cs = SC.check(r.map).filter(c => c.sev === 'error'); if (cs.length) fail('side_slopes: ' + cs[0].msg);
+        if (r.map.cuts.length !== 24 || r.map.cuts.filter(c => c.ceil).length !== 4) fail(`side_slopes: ${r.map.cuts.length} cuts read, ${r.map.cuts.filter(c => c.ceil).length} hanging`);
+        const over = JSON.parse(JSON.stringify(r.map)); const c0 = over.cuts[0]; over.grid[c0.y * over.w + c0.x] = ',';
+        if (!SC.check(over).some(c => c.sev === 'error' && /no longer stone/.test(c.msg))) fail('a cut left on open air should be refused');
+    }
+    const segs = ['G2', 'G45', 'G12', 'G14'].map(g => JSON.stringify(SC.gradeSegs(g, false)) + JSON.stringify(SC.gradeSegs(g, true))).join(' ');
+    if (segs !== '[[0,32],[-16,16]][[32,0],[16,-16]] [[0,16]][[16,0]] [[0,8],[8,16]][[16,8],[8,0]] [[0,4],[4,8],[8,12],[12,16]][[16,12],[12,8],[8,4],[4,0]]') fail('the grades\' pieces: ' + segs);
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#' : '#' + ','.repeat(18) + '#').padEnd(20, '#')}"`).join('\n') + '\nDOOR 1 7 0\n';
+    [['CUT 4 4 0 16', /not stone/], ['CUT 4 8 8 8', /not equal/], ['CUT 4 8 0 16\nCUT 4 8 0 8', /two cuts/], ['CUT 4 8 -4 0', /not equal|leave something/]].forEach(([l, re]) => {
+        const q = SC.parse(head + l + '\n', ids); if (!q.error || !re.test(q.error)) fail(`"${l}" should be refused: ${q.error || 'it was read'}`);
+    });
+    console.log(`side passages: slopes read back (${r.map ? r.map.cuts.length : 0} cut tiles); the grades' pieces; the reader's refusals`);
+}
+/* spikes every way (docs/PLAN-side.md, 2l): down, left, right and the spiked block read and written back with vermin on the slopes; no
+ * slope cut from the spiked block */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_spikes.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_spikes: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_spikes does not read back letter for letter');
+        const cs = SC.check(r.map).filter(c => c.sev === 'error'); if (cs.length) fail('side_spikes: ' + cs[0].msg);
+        const n = ch => r.map.grid.filter(c => c === ch).length;
+        if (n('v') !== 1 || n('>') !== 1 || n('*') !== 1 || r.map.things.filter(t => t.k === 'vermin').length !== 5) fail('side_spikes: the spikes or the vermin were not read');
+        const star = JSON.parse(JSON.stringify(r.map)), k = star.grid.indexOf('*');
+        star.cuts.push({ x: k % star.w, y: (k / star.w) | 0, l: 0, r: 16, ceil: false });
+        if (!SC.check(star).some(c => c.sev === 'error' && /no longer stone/.test(c.msg))) fail('a slope cut from the spiked block should be refused');
+    }
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#' : y === 7 ? '#v<>*' + ','.repeat(14) + '#' : '#' + ','.repeat(18) + '#').padEnd(20, '#')}"`).join('\n') + '\nDOOR 9 7 0\n';
+    const q = SC.parse(head, ids); if (q.error) fail('the four new letters should read: ' + q.error);
+    const q2 = SC.parse(head + 'CUT 4 7 0 16\n', ids); if (!q2.error || !/not stone/.test(q2.error)) fail('CUT on the spiked block should be refused: ' + (q2.error || 'it was read'));
+    console.log('side passages: spikes every way and the spiked block read back; no slope cut from the block');
 }
 /* run I's traps in a passage (docs/PLAN-side.md, 2e): the fixture read and written back; every emitter option; the censer's clearance;
  * the PREVIEW's run: wax settling, the bowl swinging, the haze kept to its reach */

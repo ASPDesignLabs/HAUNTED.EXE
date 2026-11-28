@@ -291,6 +291,146 @@ true to step out of; the bats' hits did not match the bats; what flies should st
 - **Not changed:** the creatures' pictures and their size against the caster (they stand about twice its height since the caster was
   halved; step 13 is their own art); the crypt and its dead.
 
+### 2i. The builder's kit (session 10, 27 November 2026)
+
+The owner asked for more to build with: ten pieces, some fixed and some moved or changed by logic, all drawn in the World Editor; the
+dream left out of them till the owner has played them. All in `game/side_kit.c` (after `side_works.c`), with hooks where the caster
+moves, where shots fly and where triggers act; drawn in `draw/side.c` (`sd_draw_kit`); their draft tiles in `side_art.c` (`ST_SLATE`
+to `ST_CLIMB`), on the sheet `media/sheets/side/kit_draft.png` for the owner's word. The text (2b) gains two letters and nine things:
+
+```
+S                              ; wet slate: solid; on it, starting and stopping are slow (TUNE slate, 0.15 of the floor's grip)
+W                              ; cobweb, over the back wall: the caster's pace, its jump and fall, and what flies through it, held
+                               ; (TUNE web, 0.35); fire through it catches, and the fire runs from tile to tile; gone for the visit
+CHAIN x y h [OFF]              ; a chain hanging h tiles: up beside it takes it, up and down climb (TUNE climb, 64), jump lets go;
+                               ; OFF: hauled up till a trigger drops it
+SPRING x y [OFF]               ; a springboard on the floor of (x, y): landed or stepped on, it throws (TUNE spring 430 with jump held,
+                               ; seven tenths without); OFF: flat
+CRACK x y w h                  ; cracked masonry, solid till a spell, a flask's splash or a trigger's ON breaks it; a trigger's source,
+                               ; pressed once broken
+STONE x y w h A|B              ; bell stones; A's up at the start; a bell, or any trigger on any stone, swaps them (ON: A's, OFF: B's,
+                               ; FLIP: the other); one rising waits for room
+BELL x y [CLOCK s] [OFF]       ; a bell on the back wall: a spell, a flask, up beside it, a trigger or its clock rings it; each ring swaps
+                               ; the stones, and it is a source the moment it rings
+GHOST x y w h [CLOCK on off [AT s]] [OFF]   ; ghost stone, solid while it shows; on its clock it shimmers its last 0.6 s; without,
+                               ; ON shows and OFF hides
+PRESS x y w h [CLOCK every [AT s]] [OFF]    ; a head in a slot w by h (h 2 or more, w 8 at most), raised; it warns 0.7 s with dust,
+                               ; comes down at 520 px/s, holds 0.6 s, rises at 44; on its clock, or once each ON or FLIP; under it: TUNE
+                               ; press (half your health) and thrown clear, or all of it with no room; the dead under it slain; ridden
+TOMB x y                       ; a sarcophagus two tiles wide: pushed walking into it at under half the walk, it falls, rides water and
+                               ; belts, presses plates, is stood on
+BELT x y w dir speed [OFF]     ; a belt of w tiles in row y, solid, carrying the caster, the dead that walk and what lies loose dir at
+                               ; speed tiles a second; ON runs, OFF stops, FLIP turns it about
+```
+
+A press's head and a sarcophagus are bodies, boxes solid on every side (`KB`), stood on and carried (`SD.on_body`); the stones, ghost
+stone, masonry and belts are tiles solid now (`KSOL`, laid each step). Shots stop on a body; a bell under a spell rings; lightning rings
+the bells along it and breaks masonry where it ends. `SdIn.up` (up held) is new, for the chain. Not done: the dream does not know the
+kit (the owner's word: play them first); the dead walk through bodies, and only belts and presses touch them; the figure has no
+climbing frames; the art is a draft for the sheet.
+
+### 2j. The passage's own panels, and PLAY's testing options (session 11, 28 November 2026)
+
+The owner: "omitting the bottom bar for something that fits this kind of experience better", then "I don't want it boxed in with a
+container, I want it floating over the gameplay", then "a bit smaller, by like 30%". Asked and settled: the creature's panel at the top
+right, mirrored; lives, spell and gold kept; one rank for every spell; the testing options for crypt levels and passages alike.
+
+- **No bar.** A passage draws none of the crypt's bar: its view is the whole screen (`SD_VIEW_H` 200, 156 till now), the caster held
+  `SD_CAM_Y` (124) down it, under the panels. The BFS9000's reach follows the view's middle; nothing else of the game reads the camera.
+- **The caster's panel, top left** (`sd_hud`, `draw/side.c`), floating, nothing boxed: the class (`CLASS_SHORT`, in its element's
+  colour; NO CLASS YET before one), the portrait under it (the passage's own figure, its head and shoulders doubled, edged in black;
+  its hurt frame when struck), beside it the lives (the lamp at a third of its size, cold when lost), the spell in hand (its element's
+  glyph and rank) and the gold with any keys, then three bars, 74 pixels: health 4 high (red; what was just lost darker red behind it,
+  going at a third of the bar a second, `SD.hp_lag`), spirit 3 (the vessel's, gold when full), experience 2 (purple, filling yellow
+  toward the next Level of Atonement). Words in a small type of its own, 4 by 5 (`SDH_FONT`), each with a shadow.
+- **The creature's panel, top right**, mirrored: its name, its picture's head (a square 22 across from its current picture, drawn 16
+  across, facing the caster), its health emptying toward the left, the dark red behind. Which creature (`SD.foe`, drawing only, no dice):
+  one struck, or striking (a blow or a thrown thing, its thrower the nearest of the kind), holds it three seconds; one looked at (ahead,
+  within ten tiles and four up or down, nothing between) holds it while looked at and a moment after, unless a fight holds it. Vermin are
+  not creatures and get none.
+- The game's messages float in a passage too, under the panels; the passage's own name banner is gone (the message says it as you come
+  in); the powerups' time left sits under the left panel.
+- **PLAY's testing options** (`PDBG`, `state.c`; `crawl_play_debug`): TESTING beside PLAY in the World Editor, kept in that browser and
+  sent with every PLAY, crypt level or passage; the game's own page and the released game never set them. Every line's spell at a chosen
+  rank (`align_sync` overrides the Alignment's; flame, frost, lightning, poison, spirit, the spear); invulnerable (`hurt_ex` in the crypt;
+  `sd_hurt`, standing poison and the pit in a passage, a fall putting you back at the doorway); straight in (no merchant, no title: the
+  app takes control as if H were held, `app_take_control`, new in `core.h`); the Level of Atonement to begin at, nothing bought with it.
+  The harness: `HOST_PLAYDBG=rank,invuln,straight,level`.
+- Tested, harness only: the dream's log, seed 1, 1,500 s, line for line the build before's, and the dream through passages 4 and 1
+  (240 s each) the same; a scripted person straight into the dead's gallery: the skeleton's panel as it was looked at, its health
+  emptying with the dark red behind, then the bat's; invulnerable, the same walk through the rats took no harm (four bites without), and
+  the dream 300 s in the crypt never under 105 health (28 without); straight in, the crypt's level and a passage both walked at once; the
+  spells at rank 5 and 8 shown on the bar and the panel; `make asan` clean on the panels, the testing options and the dream in the
+  gallery; `make web` and its smoke test passed; in Chromium, the editor's TESTING dialog, its options reaching the game's page, and
+  the passage opened straight in at rank 8. Not played by hand.
+
+### 2k. Slopes (session 12, 28 November 2026)
+
+The owner: "the ability to toggle any solid piece for construction as an angled cut, triangle, so I can create sloped edges of at least
+three grades. There should be an increase to friction when climbing and a reduction when going down." Asked and settled: four grades
+(two in one, 45 degrees, one in two, one in four); floors and hanging roofs; stood still on a 45 degree slope the caster slides; the dead
+and the dream walk them.
+
+- **The text.** `CUT x y l r [CEIL]` after the rows: a stone, brick or slate tile cut to a wedge, `l` and `r` the solid's height at its
+  left and right edges in pixels, held to 0..16 within the tile, so two in one runs past an edge (`0 32` under `-16 16`), and the
+  gentler grades spread over tiles (`0 8`, `8 16`; `0 4` to `12 16`). `CEIL` hangs it from the top. At most 1,024 (`SD_CUTS`); the
+  reader refuses one on open air, heights that cut nothing, two on a tile.
+- **The geometry** (`side.c`): a cut tile is still stone to `sd_solid`, so whatever was not taught slopes meets a block, as before
+  (spiderlings, rats, loose things, the kit's bodies). Taught: `sd_solid_open` (stone uncut), `sd_solid_pt` (stone at a pixel, the
+  wedge as it is; every point test of shots, flasks, lightning, fliers and loose things uses it now), `sd_floor_surf` and
+  `sd_roof_surf` (the first floor or roof over a column in a span, a slope's face or stone's top or underside), `sd_slope_under`.
+- **The caster.** Walking: the feet follow the floor under the middle of the box, up or down, within the step's reach; the leading edge
+  is stopped by a slope steeper than 45 degrees over half the box (so two in one is never walked up), or one met in the air well above
+  the feet; on a slope, the stone at its top is walked onto. Landing finds a slope's face; a jump's head meets a hanging slope at each
+  edge and the middle. Pace: up a slope `1 - slope_up x grade` (0.35 at 45 degrees: 47 pixels a second against 72; one in two 59; one
+  in four 66), down it `1 + slope_down x grade` (0.25: 90, 81, 76). Stood still on 45 degrees it slides down at `slide` (40 pixels a
+  second); on two in one it slides at twice that whatever is pressed. The three are in TUNING.
+- **The dead that walk** follow a slope as the caster does, are stopped as it is, and no longer take a slope falling away, or the floor
+  at a slope's foot, for an edge; their middle counts as standing on a slope. They take it at their own pace.
+- **The dream**: a floor cut of 45 degrees or gentler with room over it is a tile to stand in; beside it is a step, and off its high side
+  a walk up or down; it walks those, never leaps them. Two in one is stone to it, so it jumps it.
+- **Drawn**: the tile's stone only within the wedge, the stone's top (its moss and dust) laid along a floor's face, a hanging one's
+  underside in shadow, the back wall behind what is cut away. **The World Editor**: SLOPES among the tools, a button a grade and UNCUT;
+  *Rising leftward* and *Hanging from a roof* beside them. A click on stone cuts it with the grade's first piece, again its next, after
+  its last whole again; a drag lays the pieces in turn. Drawn over the tiles with the face a pale line; painting a tile open takes its
+  cut away; the checks refuse a cut left on open air.
+- Tested, harness only: `tools/mapedit/fixtures/side_slopes.txt` (every grade, a hanging roof each end sloped, a two in one face with
+  45 degrees down its far side). A scripted person walked it all at the paces above; stood still on 45 degrees and slid to the foot;
+  turned back at the foot of the two in one; jumped onto its face and slid off it, or over it onto its top; under the hanging roof its
+  head stopped at the slope's height at each point. A skeleton on the one in two hill walked its round down both slopes and back. The
+  dream crossed it to the goal, walking the slopes tile by tile and jumping the two in one. The dream's logs where there are no slopes,
+  seed 1 1,500 s and passages 4, 1 and 6 240 s each, line for line the build before's. `make asan` clean on the dream in it and the
+  scripted person. The editor in Chromium: the passage drawn, a one in four ramp laid by a drag, written as `CUT 4 12 0 4` to `12 16`.
+  Not done: spiderlings and rats keep to tiles (a cut is stone to them); loose things and the kit's bodies the same.
+
+### 2l. Vermin on slopes, and spikes every way (session 13, 28 November 2026)
+
+The owner: "Teach the spiderlings and rats to follow slopes too. I would also like the ability to place spikes in all directions, along
+with a spiked tile that causes damage from all sides."
+
+- **Rats** run slopes as the dead walk them (`verm_rat`): the floor followed up and down, a slope steeper than 45 degrees a wall, a slope
+  falling away no edge, and they turn at any spikes.
+- **Spiderlings** near a cut (within a tile of one) keep a hand on the stone's outline, a pixel at a time (`vp_step`: round an outer
+  corner, on along a face, turn from an inner one; `verm_ling_pix`), drawn turned to the stone's way about them (`vp_face`, holding its
+  last turn on a 45 degree face); away from cuts they go back to their cells (`verm_to_tile`) and walk as before. They let go of a roof
+  over the caster as before, and land on a slope with their hand on it.
+- **Spikes every way**: `v` down from a roof (harm to a head rising into the tile's upper half), `<` pointing left out of a wall on their
+  right and `>` pointing right out of a wall on their left (harm to a box reaching the spiked half), each throwing the caster away from
+  its points; `*` a spiked block, solid stone, harm from whichever side it is touched, stood on or struck from below (a pixel apart),
+  thrown away from its middle. `^` is as it was. Each harms by `spikes` in TUNING. Their tiles are the floor's spikes turned, and the
+  block stone bevelled with two iron points a side (`spikes_turn`, `spike_block`; `build/sidemock`). A slope is not cut from the block.
+- **The dead** will not step into any spikes, nor walk against the block or under spikes hanging; **the dream** stands nowhere beside
+  or on the block or under hanging spikes, never leaps through a box holding spikes down or sideways, and leaps a spiked block a tile
+  high at its feet with room over it; a block two high is a wall to it.
+- **The World Editor**: *Spikes down*, *Spikes left*, *Spikes right* and *Spiked block* among the tiles, each with a line on how to lay it.
+- Tested, harness only: `tools/mapedit/fixtures/side_spikes.txt` (the slopes passage with spikes down under the floating roof, spikes out
+  of the left wall, a spiked block between the hills, rats on the one in two hill and three spiderlings). Rats ran the one in two and
+  one in four hills up and down; the spiderlings went down the 45 degree hill, along the floor, up the wall and over the roof, dropped on
+  the caster, and on over the hills and the block. A scripted person was hurt and thrown by the wall's spikes, the hanging spikes and the
+  block. The dream crossed it to the goal and touched no spikes (with the block two high it could not, and stopped). Where none of this
+  is, the dream's logs line for line the build before's: seed 1 1,500 s, passages 0, 1, 4 and 6 and the small-things passage with its
+  vermin. `make asan` clean on the dream in it and the scripted person.
+
 ## 3. Steps
 
 | Step | What | State |
@@ -320,7 +460,9 @@ true to step out of; the bats' hits did not match the bats; what flies should st
 - `CRAWL_TPSIDE=n` (debug build): a side doorway to built-in side passage n in the first wall ahead of the start, every link of
   it going to that one doorway; `CRAWL_SIDE=n` straight into it as the level opens.
 - Events: `EVENT side_in`, `side_out`, `side_life`, `side_done`, `side_over`; `side_works` (a gate, current, flow, platform or trap
-  turned on or off by a trigger) and `side_trap` (a trap going off, its cells).
+  turned on or off by a trigger) and `side_trap` (a trap going off, its cells); `side_kit` (2i: a chain taken, a spring throwing, masonry
+  broken, a bell rung and the stones that rose, a press warning, landing, striking or crushing, a web catching, a belt turned).
+- `CRAWL_SIDESTILL=1`: the dream stands still in a passage, for a scripted person to try something before it has walked past.
 
 ## 5. Tests
 
@@ -329,7 +471,7 @@ levels it plays, against the build before on eight seeds, the same on every leve
 
 ## 6. What this branch touches that others share
 
-New files: `src/crawl/game/side.c`, `side_text.c`, `side_dead.c`, `side_dream.c`, `src/crawl/draw/side.c`, `src/art/side_art.c` and
+New files: `src/crawl/game/side.c`, `side_text.c`, `side_dead.c`, `side_kit.c`, `side_dream.c`, `src/crawl/draw/side.c`, `src/art/side_art.c` and
 `side_art.h`, `tools/sidemock.c`, and later `tools/mapedit/side.js`. Lines in shared files, each marked `/* side (PLAN-side) */`:
 `scene_crawl.c` (the parts' list), `Makefile` (`SRC` and the mock-up), `game/update.c` (the hand-off in `crawl_update`),
 `draw/frame.c` (the hand-off in `crawl_render`), `game/human.c` (the doorway walked into and used), `game/drawn.c` and
@@ -524,3 +666,67 @@ still stand about twice the caster's height (step 13); the dream does not dodge,
 built to go straight into it. With it, the browser's page takes `?side=n` (and `&level=l`): a new run straight into passage n, CATACOMB
 alone, its saves under `haunted.exe/side/` (`web/haunted.js`, ahead of `PREFIX`); the World Editor's PLAY sets its own and is left alone.
 Tested in Playwright's Chromium: `?side=0` in the passage with its saves apart, the page without it booting HAUNT.EXE as before.
+
+**Session 9 (27 November 2026): WHEREAMI, from the owner's level 2.** The owner's passage *WhereAmI* (drawn in the World Editor) is
+`SIDE_TEXT[1]`, as its export asks; *The Cistern Key* moves to 5, kept (its dice change with its number: hurt 4 to 6 times on eight
+seeds as before, the same goals). Their redrawn tutorial level 2 is laid as drawn (`drawn.c`, `DRAWN2_*`, 25 wide now): a back room
+behind a barred door its plate opens from inside, a second secret east of the ice, eight lights hung, and two side doorways to
+WhereAmI, link 0 in the secret's alcove (the way in) and link 1 in the back room (where its first goal lets you out; its second goal,
+in the sealed room of chests, comes out where you went in). The dream in a passage could not get through it, and was taught:
+- A goal doorway the open tiles join to (`sdd_open_to`): it had aimed at the last goal, sealed in the room of chests.
+- Jumps no further than the passage's own run, jump and pulls allow (`sdd_across`), never more than before: the game's numbers give the
+  first version's 5, 4, 4, 3 exactly; WhereAmI's 4, 4, 3 and none three up. It had leapt five over a pit for a lone pillar and fallen.
+- On at a run in the air, on a leap of its own to no lower than it left, in a passage with its own moves (`sdd_own_moves`), when
+  walking would come down short. Running on everywhere had sent it faster into the dead on *The Dead's Gallery* (hurt 42 to 71 times
+  against 24 to 38, four lives lost against none; each change switched off in turn showed this one alone), so it is held to these.
+- A hop onto a platform that waits at its end 0.6 s or more yet; a lift ridden (every row its way passes is reached from it, to step
+  off where the way goes on); a walk off an edge a tile across without room over it (the shaft's ledge has its ceiling on it).
+Tested, harness only:
+- WhereAmI by the dream, eight seeds at level 2 and eight at 3, 600 s: through every time by the lift, the lever and its gate's five
+  seconds to the first goal; no life lost, never hurt, never giving up.
+- The other five built in, eight seeds each at level 3, 600 s, against the build before (`2bcbb45`): the Ossuary Stair, run I's and
+  run II's traps and the gallery the same seed for seed; the Cistern Key as said.
+- The crypt's dream, eight seeds for 1,500 s against the build before: level 1 the same; level 2 begins at the same moment and lasts
+  as long, within a few seconds. It does not go into WhereAmI: link 0 is behind the new secret (the dream finds neither of level 2's
+  secrets, before or after) and link 1 behind the barred door, so a person finds it. 42 levels laid against 41, 2 deaths against 9
+  (on levels 3 and 4, after level 2 has turned the dice: chance more than this).
+- `make asan`: WhereAmI at level 2, the gallery at 3, the crypt 700 s through level 2: clean. `make smoke` and `node
+  tools/mapedit/test.js` (six built in now) passed. The browser build in Playwright's Chromium went straight into WhereAmI at level 2.
+- The World Editor republished (version 10, the same link, its title and maps kept), and *HAUNTED.EXE First Passage* now goes straight
+  into WhereAmI at level 2.
+Not played by hand; nothing under Wine. Open: the owner's play of WhereAmI and of level 2's doorways; the dream still does not time
+what moves (it waits for a lift at its end), and does not open level 2's secrets.
+
+**Session 10 (27 November 2026): the builder's kit (2i).** The owner asked for ten more pieces to build with, fixed and moved by logic,
+for the World Editor, the dream not to know them till they have played them. Built as 2i says: wet slate and cobweb as letters; chain,
+springboard, cracked masonry, bell stones and their bell, ghost stone, press, sarcophagus and belt as things; each in the editor (its own
+section, THE BUILDER'S KIT, a pane each, five new sliders in TUNING), read and written back, checked; a built-in passage with each once,
+*The Builder's Kit* (`SIDE_TEXT[6]`). Tested, harness only, by a scripted person in a small passage for each (`CRAWL_SIDESTILL`):
+- Slate: let go at a walk, 16 pixels' slide against 3 on stone, and slower to start. Cobweb: the walk 72 to 25 inside it; a fire bolt
+  through it (the dream's, `CRAWL_SIDEFIRE`) caught it.
+- The springboard: landed on with jump held, a throw of 121 pixels against a jump's 53; stepped on without, a jump's height. The chain:
+  taken, climbed from the floor to its top, jumped from onto a ledge. Masonry: a flask broke it, and its trigger opened a gate.
+- The bell rung by hand: A's wall sank, B's bridge rose, walked across; a flask's splash near the bell rang it. Ghost stone on its
+  clock went from under the caster, who fell (a life). The press struck once as it came down on the caster (half its health, thrown
+  clear). The sarcophagus, pushed, lay on a plate and opened its gate, and pushed past it, shut it. The belt carried the caster at
+  its speed; a lever turned it about.
+- `node tools/mapedit/test.js` passed (seven built in, the kit's letter for letter); the editor in Playwright's Chromium opened *The
+  Builder's Kit*, chose each piece and drew its pane, five new sliders, no checks failed, no page errors.
+- Nothing else moved: the dream through the Ossuary Stair, run I's and run II's traps and the gallery (two seeds each, level 3, 600 s)
+  and the crypt (seeds 1 and 4, 1,500 s) logged the build before's lines, line for line but those that print a time taken.
+- `make asan`: the dream 300 s in *The Builder's Kit*, and the scripted person at the bell, the sarcophagus, the press, the chain, the
+  belt and the burning web: clean. `make smoke` passed; the browser build (`make web`) and its smoke test passed, and `?side=6` opened the
+  kit in Playwright's Chromium with no errors. The World Editor republished (version 11, its title and maps kept): PLAY plays the kit.
+Not played by hand; nothing under Wine. Open: the owner's play and their word on the sheet; the dream in the kit; climbing frames.
+
+**Session 11 (28 November 2026).** The passage's own panels in place of the crypt's bar, floating and a third smaller, and the World
+Editor's testing options for PLAY: section 2j has it all. The World Editor republished (version 14). Not played by hand; nothing under
+Wine; CI alone will compile the Windows build (`app_take_control` is new in the shared core).
+
+**Session 12 (28 November 2026).** Slopes: section 2k. The World Editor republished (version 15). Not played by hand; nothing under Wine.
+
+**Session 13 (28 November 2026).** Rats and spiderlings on slopes; spikes down, left and right, and the spiked block: section 2l. The
+World Editor republished (version 16). Not played by hand; nothing under Wine.
+
+**Released (28 November 2026)** as 1.0.0b21.13, "Where Am I", at the owner's word: sessions 9 to 13, squashed onto 1.0.0b21.12 for main.
+WhereAmI is the first passage in the released levels, on level 2; the kit, slopes, spikes and small things are for drawn passages only.

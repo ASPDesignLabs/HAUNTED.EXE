@@ -9,11 +9,15 @@ static struct {
     int16_t from[SDD_NODES];
     int path[256], npath, at;
     float plan_t, stuck_t, wait_t, best_x, give_t, hold_t;
-    int goal, last_node, jumping, jdir, target_node;
+    int goal, last_node, jumping, jdir, target_node, jump_row;
     float still_t; int sw; uint8_t tried[SD_THINGS];   /* still: waiting with no way; sw: a lever it goes to throw */
 } SDD;
 
-static int sdd_hazard_floor(int tx, int ty) { int b = sd_tile(tx, ty + 1); return b == '^' || b == '~'; }
+static int sdd_hazard_floor(int tx, int ty) {                     /* spikes under it or about it, any way (2l), or poison */
+    int b = sd_tile(tx, ty + 1);
+    return b == '^' || b == '~' || b == '*' || sd_tile(tx - 1, ty) == '*' || sd_tile(tx + 1, ty) == '*' || sd_tile(tx, ty - 1) == '*'
+        || sd_tile(tx, ty - 1) == 'v' || sd_tile(tx - 1, ty) == '>' || sd_tile(tx + 1, ty) == '<';
+}
 static int sdd_plat_under(int tx, int ty) {                        /* a platform's top is this tile's floor, now */
     const SdLevel *L = SD.L;
     for (int i = 0; i < L->nth; i++) {
@@ -26,8 +30,41 @@ static int sdd_plat_under(int tx, int ty) {                        /* a platform
     }
     return 0;
 }
+static int sdd_plat_is(int i, int tx, int ty) {                   /* platform i's top is this tile's floor now, and it may be stood on */
+    const SdThing *t = &SD.L->th[i];
+    const SdPlat *p = &SD.plat[i];
+    int pty = (int)floorf((p->y + 0.5f) / SD_TILE), ptx0 = (int)floorf((p->x + 4.0f) / SD_TILE), ptx1 = (int)floorf((p->x + (float)(t->w * SD_TILE) - 4.0f) / SD_TILE);
+    if (ty + 1 != pty || tx < ptx0 || tx > ptx1 || fabsf(p->y - (float)(pty * SD_TILE)) >= 6.0f) return 0;
+    return p->wait > 0.12f || (SD.on_plat == i && sd_floor_px(SD.x) == tx);
+}
+static float sdd_plat_wait(int tx, int ty) {                      /* how long the platform under this tile waits yet at its end, 0 none */
+    const SdLevel *L = SD.L;
+    for (int i = 0; i < L->nth; i++) {
+        const SdThing *t = &L->th[i];
+        if (t->kind != SDT_PLAT) continue;
+        const SdPlat *p = &SD.plat[i];
+        int pty = (int)floorf((p->y + 0.5f) / SD_TILE), ptx0 = (int)floorf((p->x + 4.0f) / SD_TILE), ptx1 = (int)floorf((p->x + (float)(t->w * SD_TILE) - 4.0f) / SD_TILE);
+        if (ty + 1 == pty && tx >= ptx0 && tx <= ptx1 && fabsf(p->y - (float)(pty * SD_TILE)) < 6.0f && p->wait > 0.0f) return p->wait;
+    }
+    return 0.0f;
+}
+/* slopes (2k): a floor cut no steeper than forty-five degrees, room over it, is a tile to stand in; beside it a step, and from its high
+ * side a walk up or down onto what is there. A steeper one (two in one) is stone to the dream, as it will not be stood on */
+static int sdd_cut_walk(int tx, int ty) {
+    const SdCut *c = sd_cut_at(tx, ty);
+    return c && !c->ceil && abs(c->r - c->l) <= SD_TILE && !sd_solid(tx, ty - 1);
+}
+static int sdd_cut_side(int tx, int ty, int s) { const SdCut *c = sd_cut_at(tx, ty); return c ? (s > 0 ? c->r : c->l) : 0; }
+static int sdd_slope_link(int ax, int ay, int bx, int by) {
+    int dx = bx - ax, dy = by - ay;
+    if (!SD.L->ncut || abs(dx) != 1 || abs(dy) > 1) return 0;
+    if (dy == 0) return sdd_cut_walk(ax, ay) || sdd_cut_walk(bx, by);
+    if (dy < 0) return sdd_cut_walk(ax, ay) && sdd_cut_side(ax, ay, dx) >= SD_TILE;
+    return sdd_cut_walk(bx, by) && sdd_cut_side(bx, by, -dx) >= SD_TILE;
+}
 static int sdd_room(int tx, int ty) {                              /* 2 room to stand, 1 to creep, 0 none */
-    if (sd_solid(tx, ty) || sd_tile(tx, ty) == '~' || sd_tile(tx, ty) == '^') return 0;
+    if (SD.L->ncut && sdd_cut_walk(tx, ty)) return 2;
+    if (sd_solid(tx, ty) || sd_tile(tx, ty) == '~' || sd_spiky(sd_tile(tx, ty))) return 0;
     return SD_HT <= (float)SD_TILE || !sd_solid(tx, ty - 1) ? 2 : 1;   /* a tile's height is room to stand, since the figure was halved */
 }
 static int sdd_trap_at(int tx, int ty) {                          /* a trap warning or harming over this tile now */
@@ -41,39 +78,82 @@ static int sdd_trap_at(int tx, int ty) {                          /* a trap warn
 static int sdd_stand(int tx, int ty) {
     if (tx < 0 || ty < 1 || tx >= SD.L->w || ty >= SD.L->h - 0) return 0;
     if (!sdd_room(tx, ty)) return 0;
+    if (SD.L->ncut && sdd_cut_walk(tx, ty)) return !sdd_hazard_floor(tx, ty) && !sdd_trap_at(tx, ty);   /* in a slope (2k) */
+    if (SD.L->ncut) { const SdCut *c = sd_cut_at(tx, ty + 1); if (c && !c->ceil && sd_cut_h(c, 8.0f) < (float)SD_TILE) return 0; }   /* over
+                                                                      one: the slope is where it stands */
     int b = sd_tile(tx, ty + 1);
     if (sd_solid(tx, ty + 1) || b == '=' || sdd_plat_under(tx, ty)) return !sdd_hazard_floor(tx, ty) && !sdd_trap_at(tx, ty);
     return 0;
 }
-static int sdd_air(int tx, int ty) { return tx >= 0 && tx < SD.L->w && !sd_solid(tx, ty); }
+static int sdd_air(int tx, int ty) {                              /* room to pass through: not stone, nor spikes pointing down or sideways (2l) */
+    int c = sd_tile(tx, ty);
+    return tx >= 0 && tx < SD.L->w && !sd_solid(tx, ty) && c != 'v' && c != '<' && c != '>';
+}
 static int sdd_clear_col(int tx, int y0, int y1) { for (int y = y0; y <= y1; y++) if (!sdd_air(tx, y)) return 0; return 1; }
+/* how far across a running jump carries it, in whole tiles, landing up tiles higher; -1 out of its reach. By the passage's own run,
+ * jump and pulls down, with a margin (12 pixels across, 4 up); never more than the first version's three up, four across, five over */
+static int sdd_across(int up) {
+    float top = SD_JUMP * SD_JUMP / (2.0f * SD_G_HELD), rise = (float)(up * SD_TILE);
+    if (up > 0 && rise + 4.0f > top) return -1;
+    float t = SD_JUMP / SD_G_HELD + sqrtf(2.0f * fmaxf(top - rise, 0.0f) / SD_G);
+    int n = (int)((SD_RUN * t - 12.0f) / (float)SD_TILE), cap = up <= 0 ? 5 : up >= 3 ? 3 : 4;
+    return imin(n, cap);
+}
 /* can it get from a to b with one move? a rough test of the arc's room */
 static int sdd_link(int ax, int ay, int bx, int by) {
     int dx = bx - ax, dy = by - ay, adx = abs(dx), s = dx > 0 ? 1 : dx < 0 ? -1 : 0;
+    if (sdd_slope_link(ax, ay, bx, by)) return 1;                  /* along a slope (2k) */
+    if (dy < 0 || adx > 1)                                         /* spikes down or sideways anywhere in a leap's box: not that way (2l) */
+        for (int y = imin(ay, by) - 1; y <= imax(ay, by); y++)
+            for (int x = imin(ax, bx); x <= imax(ax, bx); x++) { int c = sd_tile(x, y); if (c == 'v' || c == '<' || c == '>') return 0; }
     if (adx == 1 && dy == 0) return sdd_room(ax, ay) && sdd_room(bx, by);   /* a step, creeping if it must */
     if (sdd_room(ax, ay) < 2) return 0;                             /* every other move stands up */
-    if (dy < 0) {                                                  /* up: three at most, across four */
-        if (-dy > 3 || adx > 4 || (-dy == 3 && adx > 3)) return 0;
+    if (dy < 0) {                                                  /* up: three at most, across four (less, by the passage's tuning) */
+        if (-dy > 3 || adx > sdd_across(-dy)) return 0;
         if (!sdd_clear_col(ax, ay + dy - 1, ay)) return 0;
         for (int x = ax + s; x != bx + s && s; x += s) if (!sdd_clear_col(x, by - 1, by)) return 0;
         return sdd_room(bx, by) == 2;
     }
     if (dy == 0) {                                                 /* over a gap: five at most */
-        if (adx < 2 || adx > 5) return 0;
-        for (int x = ax + s; x != bx; x += s) if (!sdd_clear_col(x, ay - 2, ay)) return 0;
+        if (adx < 2 || adx > sdd_across(0)) return 0;
+        for (int x = ax + s; x != bx; x += s)                      /* (a spiked block at the feet's height is leapt, room over it: 2l) */
+            if (!sdd_clear_col(x, ay - 2, ay) && !(sd_tile(x, ay) == '*' && sdd_clear_col(x, ay - 3, ay - 1))) return 0;
         return 1;
     }
     if (adx > 4 + dy / 2 || dy > 10) return 0;                     /* down */
-    for (int x = ax + s; x != bx + s && s; x += s) if (!sdd_clear_col(x, imin(ay, by) - 1, by)) return 0;
+    int over = adx == 1 ? ay : imin(ay, by) - 1;                   /* (a walk off an edge a tile across: no room over it wanted) */
+    for (int x = ax + s; x != bx + s && s; x += s) if (!sdd_clear_col(x, over, by)) return 0;
     if (!s && !sdd_clear_col(ax, ay + 1, by)) return 0;
     return 1;
 }
 static int sdd_node(int tx, int ty) { return ty * SD_W + tx; }
+static int sdd_open_to(int th) {                                   /* a thing the open tiles join to where it stands, gates as open: one
+                                                                      walled off (a goal in a sealed room) is not worth the trying */
+    static uint8_t seen[SDD_NODES];
+    static int q[SDD_NODES];
+    const SdLevel *L = SD.L;
+    int sx = sd_floor_px(SD.x), sy = sd_floor_px(SD.y - 1.0f), qh = 0, qt = 0, want = sdd_node(L->th[th].x, L->th[th].y);
+    if (sx < 0 || sy < 0 || sx >= L->w || sy >= L->h) return 1;
+    memset(seen, 0, sizeof seen);
+    seen[sdd_node(sx, sy)] = 1; q[qt++] = sdd_node(sx, sy);
+    while (qh < qt) {
+        int n = q[qh++], x = n % SD_W, y = n / SD_W;
+        if (n == want) return 1;
+        static const int DX4[4] = { 1, -1, 0, 0 }, DY4[4] = { 0, 0, 1, -1 };
+        for (int d = 0; d < 4; d++) {
+            int bx = x + DX4[d], by = y + DY4[d];
+            if (bx < 0 || by < 0 || bx >= L->w || by >= L->h || seen[sdd_node(bx, by)] || sd_solid_ch(L->t[by][bx])) continue;
+            seen[sdd_node(bx, by)] = 1; q[qt++] = sdd_node(bx, by);
+        }
+    }
+    return 0;
+}
 static void sdd_plan(void) {
     const SdLevel *L = SD.L;
     static int q[SDD_NODES];
     for (int i = 0; i < SDD_NODES; i++) SDD.from[i] = -2;
     int sx = sd_floor_px(SD.x), sy = sd_floor_px(SD.y - 1.0f);
+    if (!sdd_stand(sx, sy) && SD.L->ncut && sdd_cut_walk(sx, sy + 1)) sy++;   /* at a slope's top edge: in it (2k) */
     if (!sdd_stand(sx, sy)) { SDD.npath = 0; return; }
     int gx = L->th[SDD.goal].x, gy = L->th[SDD.goal].y, start = sdd_node(sx, sy), goal = sdd_node(gx, gy);
     int qh = 0, qt = 0;
@@ -87,10 +167,22 @@ static void sdd_plan(void) {
                 if (bx < 0 || by < 0 || bx >= L->w || by >= L->h) continue;
                 int m = sdd_node(bx, by);
                 if (SDD.from[m] != -2 || !sdd_stand(bx, by) || !sdd_link(ax, ay, bx, by)) continue;
-                if ((dy || abs(dx) > 1) && sdd_plat_under(bx, by) && !sd_solid(bx, by + 1) && sd_tile(bx, by + 1) != '=') continue;   /* onto a platform: a step, no leap */
+                if ((dy || abs(dx) > 1) && sdd_plat_under(bx, by) && !sd_solid(bx, by + 1) && sd_tile(bx, by + 1) != '='
+                    && sdd_plat_wait(bx, by) < 0.6f) continue;     /* onto a platform: a step, or a leap while it waits long enough yet */
                 SDD.from[m] = (int16_t)(n > 32767 ? -1 : n);
                 q[qt++] = m;
             }
+        for (int i = 0; i < L->nth; i++) {                         /* on a lift: every row its way passes, ridden, to step off where it goes on */
+            const SdThing *t = &L->th[i];
+            if (t->kind != SDT_PLAT || t->a || !sdd_plat_is(i, ax, ay)) continue;
+            int r0 = t->y, r1 = t->y + (int)lroundf((float)t->b * t->f[0]);
+            for (int r = imin(r0, r1); r <= imax(r0, r1); r++) {
+                int m = sdd_node(ax, r - 1);
+                if (r - 1 < 1 || r - 1 >= L->h || SDD.from[m] != -2 || sdd_room(ax, r - 1) < 2) continue;
+                SDD.from[m] = (int16_t)(n > 32767 ? -1 : n);
+                q[qt++] = m;
+            }
+        }
     }
     SDD.npath = 0; SDD.at = 0;
 #ifdef CRAWL_DEBUG
@@ -98,6 +190,7 @@ static void sdd_plan(void) {
         int far = start;
         for (int i = 0; i < qt; i++) if (q[i] % SD_W > far % SD_W) far = q[i];
         fprintf(stderr, "SIDE plan from %d,%d to %d,%d: %d reached, the furthest %d,%d, %s\n", sx, sy, gx, gy, qt, far % SD_W, far / SD_W, SDD.from[goal] == -2 ? "no way" : "a way");
+        if (getenv("CRAWL_SIDEREACH")) { fprintf(stderr, "SIDE reach:"); for (int i = 0; i < qt; i++) fprintf(stderr, " %d,%d", q[i] % SD_W, q[i] / SD_W); fprintf(stderr, "\n"); }
     }
 #endif
     SDD.sw = -1;
@@ -172,13 +265,25 @@ static void sdd_fight(void) {                                      /* the neares
     if (SD.face != dir) { in->left = dir < 0; in->right = dir > 0; }
     else if (SD.cd <= 0.0f) { in->cast = 1; in->cast_hit = 1; }
 }
+static int sdd_own_moves(void) {                                   /* the passage's own run, walk, pace, steering, jump or pulls down */
+    static const int K[] = { TU_WALK, TU_RUN, TU_ACCEL, TU_AIR, TU_JUMP, TU_GRAV_HELD, TU_GRAV };
+    for (int i = 0; i < (int)(sizeof K / sizeof K[0]); i++) if (SDT[K[i]] != TUNE[K[i]].def) return 1;
+    return 0;
+}
 static void sdd_steer(SdIn *in, float tx) {                         /* in the air: to the tile, letting go in time to come down on it */
-    float gap = tx - SD.x, stop = SD.vx * SD.vx / (2.0f * 560.0f);
+    float gap = tx - SD.x, stop = SD.vx * SD.vx / (2.0f * fmaxf(SDT[TU_AIR], 1.0f));
     int toward = (gap > 0.0f) == (SD.vx > 0.0f), dir = gap > 0.0f ? 1 : -1;
     if (toward && fabsf(gap) <= stop + 2.0f) dir = 0;
     else if (fabsf(gap) <= 2.0f) dir = 0;
     in->left = dir < 0; in->right = dir > 0;
     in->run = fabsf(gap) > 40.0f;
+    if (!in->run && dir && SDD.jumping && SDD.target_node > 0 && SDD.target_node / SD_W <= SDD.jump_row && sdd_own_moves()) {
+                                                                   /* and on at a run, leaping up or across in a passage that moves by its own
+                                                                      numbers, if walking would not get there before it comes down */
+        float drop = (float)((SDD.target_node / SD_W + 1) * SD_TILE) - SD.y, g = SD_G, d = SD.vy * SD.vy + 2.0f * g * drop;
+        float left = d > 0.0f ? (SD.vy + sqrtf(d)) / g : 0.0f;
+        if (fabsf(gap) > SD_WALK * left + 2.0f) in->run = 1;
+    }
 }
 static void sd_dream(float dt) {
     SdIn *in = &SD.in;
@@ -189,7 +294,7 @@ static void sd_dream(float dt) {
     if (SD.in_t < 0.05f) { memset(&SDD, 0, sizeof SDD); SDD.goal = -1; SDD.sw = -1; }
     if (SDD.goal < 0 || SDD.goal >= L->nth || L->th[SDD.goal].kind != SDT_DOOR) {   /* the goal doorway, else the furthest other way */
         SDD.goal = -1;
-        for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_DOOR && (L->th[i].flags & SDF_GOAL)) SDD.goal = i;
+        for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_DOOR && (L->th[i].flags & SDF_GOAL) && (SDD.goal < 0 || sdd_open_to(i))) SDD.goal = i;
         if (SDD.goal < 0 || SDP.done[SD.side]) {
             float far = -1.0f;
             for (int i = 0; i < L->nth; i++)
@@ -215,6 +320,7 @@ static void sd_dream(float dt) {
         if (SD.ground) { sdd_plan(); SDD.plan_t = 0.25f; }
     }
     int cx = sd_floor_px(SD.x), cy = sd_floor_px(SD.y - 1.0f);
+    if (!sdd_stand(cx, cy) && SD.L->ncut && sdd_cut_walk(cx, cy + 1)) cy++;   /* at a slope's top edge: in it (2k) */
     if (SD.ground && !sdd_stand(cx, cy) && SD.on_plat < 0) {       /* somewhere it shouldn't be (the poison): out, to the nearest place to stand */
         int bx = -1, by = -1, bd = 99;
         for (int y = cy - 4; y <= cy + 1; y++) for (int x = cx - 6; x <= cx + 6; x++) if (sdd_stand(x, y) && abs(x - cx) + abs(y - cy) < bd) { bd = abs(x - cx) + abs(y - cy); bx = x; by = y; }
@@ -266,13 +372,13 @@ static void sd_dream(float dt) {
         if (SDD.stuck_t > 3.0f) { SDD.stuck_t = 0.0f; SDD.plan_t = 0.0f; }
         return;
     }
-    int need_jump = ddy < 0 || (ddy == 0 && abs(ddx) >= 2);
+    int need_jump = (ddy < 0 || (ddy == 0 && abs(ddx) >= 2)) && !sdd_slope_link(cx, cy, nx, ny);   /* (a slope is walked) */
     if (need_jump) {
         float edge = (float)(cx * SD_TILE) + (ddx > 0 ? (float)SD_TILE - SD_HW - 0.5f : ddx < 0 ? SD_HW + 0.5f : 8.0f);   /* take off from the edge toward it */
         if ((ddx > 0 && SD.x < edge) || (ddx < 0 && SD.x > edge)) { in->left = ddx < 0; in->right = ddx > 0; in->run = abs(ddx) >= 3; return; }
         if (!ddx && fabsf(SD.x - edge) > 3.0f) { in->left = SD.x > edge; in->right = SD.x < edge; return; }
         in->jump = 1; in->jump_hit = 1; in->left = dir < 0; in->right = dir > 0; in->run = abs(ddx) >= 3;
-        SDD.jumping = 1; SDD.jdir = dir;
+        SDD.jumping = 1; SDD.jdir = dir; SDD.jump_row = cy;
         return;
     }
     in->left = dir < 0; in->right = dir > 0;

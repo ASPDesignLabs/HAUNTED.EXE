@@ -38,7 +38,7 @@ takes the crypt. It is the same code compiled to WebAssembly, and a browser keep
 * **The ledger is kept in the browser**, not the registry, and is lost if the site's data is cleared (Safari clears
   it after a week without a visit). Settings writes it to a file and reads it back. Pages don't cross between the
   browser and Windows.
-* **`?side=0`** on the page's address goes straight into a side passage (see *the dead in the side passages*), its saves apart.
+* **`?side=0`** to **`?side=6`** on the page's address goes straight into a side passage (see *the side passages*), its saves apart.
 * **Phones and tablets can play**, held sideways (since 1.0.0b21.4). The page asks first how you will play:
   *Keyboard and mouse*, *Controller* or *Touch*, and remembers it (*Change* on the page, or Settings). By touch:
   * **A finger held anywhere** for three seconds takes the crypt, as H does. On Android, Touch asks for full screen,
@@ -307,14 +307,36 @@ brighter and dimmer. It is only the picture: the dead see by the same light as b
 
 The side passages behind crypt doorways (a small platformer, with lives of their own) are not in the released levels yet, but the browser
 can open one: [`play/?side=0`](https://aspdesignlabs.github.io/HAUNTED.EXE/play/?side=0) starts a new run on level 1 straight in the first,
-*The Ossuary Stair* (`?side=1` to `?side=4` the others, *The Dead's Gallery* last; `&level=n` for a deeper level). It keeps its saves apart from
-the page's own. The dream plays it until you hold H.
+*The Ossuary Stair* (`?side=1` to `?side=6` the others: *WhereAmI*, run I's and run II's traps, *The Dead's Gallery*, *The Cistern Key* and
+*The Builder's Kit*; `&level=n` for a deeper level). It keeps its saves apart from the page's own. The dream plays it until you hold H.
 
 In a passage the dead now go each their own way, as they do in the crypt. Skeletons keep their distance and lob bones in a high, slow arc
 after half a second's warning, so a step aside clears them; bats circle above, flutter and dive, low enough to be struck; hounds and rats
 run you down and leap; the wall skulls and gargoyles wait, the spiders drop on a thread, the deacon raises the fallen and the whipper's
 lash reaches. Every blow flashes white before it lands. What strikes, and what is struck, is the creature's own pixels and the shot's own
 shape, not a box round either.
+
+### CATACOMB: the side passages
+
+Since 1.0.0b21.13 the first passage is in the crypt: *WhereAmI*, drawn by the author, behind two doorways on level 2 of the first run
+(below). A passage has no bar along the bottom now. Its own panels float over the top of the view, nothing boxed round them: at the left
+the class, the passage's figure in portrait, the three lives as lamps, the spell in hand with its rank and the gold, then health (red, what
+was just lost darker red behind it, going slowly), spirit, and experience (purple, filling yellow toward the next Level of Atonement), each
+thinner than the last. At the right, mirrored, whatever of the dead you are looking at, have struck or are struck by: its name, its face
+and its health, held three seconds after a blow.
+
+The rest is for passages drawn in the author's World Editor and is in no level yet:
+
+* **Slopes**: any stone, brick or slate cut to a wedge at four grades (two in one, 45 degrees, one in two, one in four), on a floor or
+  hanging from a roof. Uphill is slower (at 45 degrees 47 pixels a second against the walk's 72), downhill quicker; stood still on 45
+  degrees you slide, and two in one cannot be walked up at all. The dead, the rats, the spiderlings and the dream walk them.
+* **Spikes every way**: down from a roof, out of either wall, and a spiked block that hurts from whichever side it is touched, each
+  throwing you away from its points.
+* **Small things that move**: rats that run a floor, spiderlings that keep a hand on the stone round every corner and drop on you from a
+  roof, both put down by any spell; and three new kinds of the dead, the skull hopper, the bile leech under its pool, and the coin crab,
+  a coin until you come near, then off along the way painted for it, caught for its gold. The crab runs in the crypt as well.
+* **The builder's kit**: wet slate, cobweb, chains, springboards, cracked masonry, bell stones and their bell, ghost stone, presses,
+  sarcophagi to push and belts. `?side=6` has each once. The dream has not been taught the kit.
 
 ### CATACOMB: the bosses
 
@@ -1041,6 +1063,11 @@ spell, which can be thrown from the ice's edge. The map lies by the ice: it is y
 comes back. The way out of that room is a gate that opens only from its side, by the seal on it. There are two keys, gold and
 crimson, each spent on its door, and a secret by the gold key whose finding pays the run's first Cursed Coin.
 
+Since 1.0.0b21.13 level 2 is the author's redrawing: wider, with a back room behind a barred door whose plate opens it from the inside,
+a second secret east of the ice, eight lights hung, and two doorways into the side passage *WhereAmI*, one in that secret's alcove (the
+way in) and one in the back room, where its first goal lets you out. Its second goal, in a sealed room of chests, brings you out where you
+went in.
+
 On a person's **first run on the computer** these levels teach as they go. A page cut in stone stops the crypt at a moment
 (the first door, the fire, the place to mend, the class's spell, the first soul, a key, a lock, the map, the cracks of a secret)
 and says what is going on, in the keys, a controller's buttons or touch's stones, whichever is in use. A few times the view is
@@ -1467,6 +1494,31 @@ controller's motors as `RUMBLE` lines.
 The Windows build honours `HVS_NOGL=1` (force the GDI path) and `HVS_DUMP=file.ppm` (write one frame and exit).
 
 ## What has been verified
+
+**New in 1.0.0b21.13** (the side passages: the first in the crypt, their own panels, slopes, spikes, small things that move, the builder's
+kit). Nobody has played it by hand. All of it is tested in the harness only: not run under Wine, and the Windows build compiled and
+smoke-tested by GitHub Actions and by nothing else; the browser build was also built here and run in Playwright's Chromium.
+
+* **Level 2 redrawn**, the crypt's dream on eight seeds for 1,500 seconds against 1.0.0b21.12: level 1 the same; level 2 began at the same
+  moment and lasted as long within a few seconds; 42 levels laid against 41, 2 deaths against 9 (on levels 3 and 4, after level 2 had turned
+  the dice, so more chance than change). The dream does not go into *WhereAmI*: both doorways are behind things it does not open.
+* ***WhereAmI***: the dream on eight seeds at level 2 and eight at 3 for 600 seconds, through every time to the first goal, no life lost,
+  never hurt. It was taught to jump no further than the passage's own moves allow and to ride lifts; the other passages, eight seeds each,
+  the same seed for seed but the Cistern Key, whose number changed (hurt 4 to 6 times, as before).
+* **The panels**: the creature's panel shown as a scripted person looked at a skeleton, its health emptying with the dark red behind;
+  the crypt's dream logged the build before's lines to the line, its view the only thing changed in a passage.
+* **Slopes**: a scripted person walked every grade at the paces above, slid on 45 degrees, was turned back by two in one and stopped under a
+  hanging roof at the slope's height; a skeleton walked its round over a hill; the dream crossed to the goal walking the slopes.
+* **Spikes and the small things**: the person hurt and thrown by spikes down, sideways and the block; rats ran the hills; spiderlings went
+  round slopes, walls and roofs and dropped on the person; the crab ran its fourteen cells in a passage and its six in the crypt and was
+  caught for its gold; the hopper bounded two tiles either side and the leech leapt as the person jumped its pool. The dream crossed the
+  spikes' passage touching none; a spiked block two tiles high stops it.
+* **The kit**: each piece by a scripted person (the springboard's throw 121 pixels against a jump's 53, a press's half of the health, the
+  sarcophagus on a plate opening its gate); the dream not taught it.
+* **Nothing else moved**: where none of this is, the crypt's dream on seed 1 for 1,500 seconds, and the passages before, logged the build
+  before's lines to the line; the three new kinds are kept in a new section of the ledger, read back as they went, and every older save
+  loads as having met none; clean under AddressSanitizer and UBSan.
+* **Not tried**: a hand on any of it; the dream in the kit. The small things' pictures are approved; the kit's are a draft.
 
 **New in 1.0.0b21.12** (the dead in the side passages). Nobody has played it by hand. All of it is tested in the harness only: not run under
 Wine, and the Windows build compiled and smoke-tested by GitHub Actions and by nothing else; the browser build was also built here and run in
