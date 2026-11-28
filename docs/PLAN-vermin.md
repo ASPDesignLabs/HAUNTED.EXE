@@ -124,3 +124,5 @@ else (`src/art/parts/vermin.c`, `src/art/side_art.c`):
 
 **28 November, later.** Rats and spiderlings follow slopes (docs/PLAN-side.md, 2l): rats as the dead walk them, spiderlings by a hand on
 the stone's outline near a cut. Harness only.
+
+**Released (28 November 2026)** in 1.0.0b21.13, "Where Am I": all six steps, placed only; `LG_REC2` a new section of the ledger in that release.

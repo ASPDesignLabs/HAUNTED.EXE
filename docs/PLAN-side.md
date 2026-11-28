@@ -727,3 +727,6 @@ Wine; CI alone will compile the Windows build (`app_take_control` is new in the 
 
 **Session 13 (28 November 2026).** Rats and spiderlings on slopes; spikes down, left and right, and the spiked block: section 2l. The
 World Editor republished (version 16). Not played by hand; nothing under Wine.
+
+**Released (28 November 2026)** as 1.0.0b21.13, "Where Am I", at the owner's word: sessions 9 to 13, squashed onto 1.0.0b21.12 for main.
+WhereAmI is the first passage in the released levels, on level 2; the kit, slopes, spikes and small things are for drawn passages only.
