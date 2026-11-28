@@ -80,7 +80,32 @@ static void outline(uint8_t c) {                               /* a dark rim rou
 /* A bough: a drooping skirt of needles from Y0 to Y1, its half-width growing from w0 to w1, its hem ragged. */
 typedef struct { float y0, y1, w0, w1; } Tier;
 static float g_jag, g_dark = 1.0f;                            /* the second pair's boughs: hems cut in points, needles darker */
+static float vn1(float x, uint32_t s) { int i = (int)floorf(x); float f = x - i; f = f * f * (3 - 2 * f); return hf(i, 7, s) + (hf(i + 1, 7, s) - hf(i, 7, s)) * f; }
+static float vn2(float x, float y, uint32_t s) {
+    int i = (int)floorf(x), j = (int)floorf(y); float fx = x - i, fy = y - j; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    float a = hf(i, j, s), b = hf(i + 1, j, s), c = hf(i, j + 1, s), d = hf(i + 1, j + 1, s);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+}
+static float leader(float Y, uint32_t seed) { return 32.0f + (g_jag > 0 ? 0.8f * sinf(Y * 0.11f + seed * 0.3f) : 0); }   /* the trunk's lean */
+static int in_tier_organic(const Tier *t, float X, float Y, uint32_t seed, float *u, float *edge) {   /* the third try: no straight line */
+    if (Y < t->y0 - 1.0f || Y > t->y1 + 4.5f) return 0;
+    float cx = leader(Y, seed), dx = X - cx, adx = fabsf(dx);
+    int side = dx > 0;
+    float f = (Y - t->y0) / (t->y1 - t->y0); if (f > 1) f = 1; if (f < 0) f = 0;
+    float hw = t->w0 + (t->w1 - t->w0) * powf(f, 1.7f);
+    hw *= 0.80f + 0.40f * vn1(Y * 0.55f + side * 17.3f, seed + side * 5);          /* each side ragged on its own */
+    float top = t->y0 + 1.6f * vn1(X * 0.6f, seed + 21) - 0.8f;                     /* a crown of needles, not a point */
+    if (Y < top || adx > hw + 1.5f) return 0;
+    float lobe = vn1(X * 0.45f, seed + 40), uu = fminf(1.0f, adx / (t->w1 + 0.01f));
+    float hem = t->y1 - 0.2f + 3.2f * lobe * lobe * (0.35f + 0.65f * uu) + (uu > 0.75f ? 2.6f * (uu - 0.75f) / 0.25f : 0);   /* clumps, the tips drooping */
+    if (Y > hem) return 0;
+    float wide = hw + (Y > t->y1 - 2.0f ? 1.5f * vn1(Y * 1.3f + side * 9, seed + 60) : 0);   /* branch ends poking out at the hem */
+    if (adx > wide) return 0;
+    *u = adx / (wide + 0.01f); *edge = hem - Y;
+    return 1;
+}
 static int in_tier(const Tier *t, float X, float Y, int px, uint32_t seed, float *u, float *edge) {
+    if (g_jag > 0) return in_tier_organic(t, X, Y, seed, u, edge);
     if (Y < t->y0 || Y > t->y1 + 2.5f) return 0;
     float f = (Y - t->y0) / (t->y1 - t->y0); if (f > 1) f = 1;
     float hw = t->w0 + (t->w1 - t->w0) * powf(f, g_jag > 0 ? 1.9f : 0.85f);   /* the second pair's skirts flare at the hem */
@@ -100,6 +125,7 @@ static void needles(const Tier *T, int n, uint32_t seed, int deep, float frost) 
         int k = -1;
         for (int i = 0; i < n; i++) if (in_tier(&T[i], X, Y, px, seed + i, &u, &edge)) k = i;   /* the lower tier lies over */
         if (k < 0) continue;
+        if (g_jag > 0 && u > 0.62f && vn2(X * 0.55f, Y * 0.55f, seed + 90) < 0.16f + 0.25f * (u - 0.62f)) continue;   /* gaps the wall shows through */
         tier_of[py * tw + px] = (int8_t)k;
         const Tier *t = &T[k];
         float f = (Y - t->y0) / (t->y1 - t->y0 + 0.01f);
@@ -110,6 +136,12 @@ static void needles(const Tier *T, int n, uint32_t seed, int deep, float frost) 
         float nz = hf(px, py, seed * 7 + 3);
         if (nz > 0.78f) v += 0.10f; else if (nz < 0.20f) v -= 0.09f;                  /* needles */
         if (((px + py * 2 + (int)(seed)) % 5) == 0 && nz > 0.5f) v += 0.06f;          /* their grain, down and out */
+        if (g_jag > 0) {                                                               /* needles in clumps, sprays lit on top */
+            float cl = vn2(X * 0.42f, Y * 0.42f, seed + 7);
+            v += 0.22f * (cl - 0.5f);
+            if (vn2(X * 0.42f, (Y - 1.2f) * 0.42f, seed + 7) < cl - 0.06f) v += 0.07f;
+            if (u < 0.25f && hf(px, py, seed + 5) < 0.25f) v -= 0.1f;                  /* the dark at the heart of it */
+        }
         uint8_t c = shd(R_MOSS, v * (deep ? 0.78f : 1.0f) * g_dark);
         tpx(px, py, c);
     }
@@ -252,6 +284,8 @@ static void bone_line(float x0, float y0, float x1, float y1, float lo) {   /* a
     if (tsc > 0.9f) for (int e = 0; e < 2; e++) { int x = bX(e ? x1 : x0), y = bY(e ? y1 : y0); tpx(x, y - 1, shd(R_BONE, lo + 0.2f)); tpx(x, y + 1, shd(R_BONE, lo)); }
 }
 static void drip_candle(float X, float Y, int frame, uint8_t wax, int hgt) {   /* a candle gone long, its wax run down */
+    for (int i = 0; i < 6 && tget(bX(X), bY(Y) + 1) == C_CLEAR; i++) X += (X < 32 ? 1.0f : -1.0f) / tsc;   /* seated on a bough, not in the air */
+    if (tget(bX(X), bY(Y) + 1) == C_CLEAR) Y += 1.0f / tsc;
     candle(X, Y, frame, wax, hgt);
     int x = bX(X), y = bY(Y);
     if (tsc < 0.9f && hgt > 2) hgt = 2;
@@ -295,7 +329,7 @@ static void tree_ossuary(int frame) {
         float X = dX(px), Y = dY(py), dx = X - 32.0f - sinf(Y * 0.7f) * 0.6f;
         if (Y >= 47 && Y < 56 && fabsf(dx) < 2.2f) tpx(px, py, shd(R_WOOD, 0.12f + 0.12f * (dx < 0) + hf(px, py, 9) * 0.06f));
     }
-    g_jag = 2.6f; g_dark = 0.82f;
+    g_jag = 1.0f; g_dark = 0.82f;
     needles(T, 5, 23, 1, 0);
     g_jag = 0; g_dark = 1.0f;
     for (int i = 1; i < 5; i++) {                                         /* the chain, wound down */
@@ -360,7 +394,7 @@ static void tree_mourning(int frame) {
         tpx(px, py, shd(R_STONE, v + (hf(px, py, 51) - 0.5f) * 0.08f));
     }
     for (int k = -1; k <= 1; k += 2) { int px = bX(32 + k * 5.0f), py = bY(58); tpx(px, py, R_FLAME + 9); tpx(px, py - 1, R_FLAME + 13); }  /* a votive in each niche */
-    g_jag = 2.2f; g_dark = 0.62f;
+    g_jag = 1.0f; g_dark = 0.62f;
     needles(T, 4, 67, 1, 0);
     g_jag = 0; g_dark = 1.0f;
     for (int i = 1; i < 4; i++) {                                         /* velvet swags, dark red */
@@ -491,7 +525,7 @@ int main(int argc, char **argv) {
           "I  THE WATCH FIR: TALL, FIVE BOUGHS, A COOPERED TUB; TALLOW CANDLES, A RED RIBBON, GILT BAUBLES, A STAR OF BONE.",
           "II THE GRAVE YEW: LOW AND BROAD, RIMED WITH FROST, A CRACKED STONE URN; BEESWAX IN IRON CLIPS, BONE BEADS, HOLLY,",
           "   AND AN IRON CROWN OF THREE CANDLES." },
-        { "THE SECOND TRY: MORE OF THE CRYPT IN THEM. LIT BY CANDLES, IN CATACOMB'S PALETTE; NOTHING HERE IS IN THE GAME YET.",
+        { "THE THIRD TRY: THE SAME DRESSING, THE BOUGHS RAGGED AND CLUMPED, NOT TRIANGLES. NOTHING HERE IS IN THE GAME YET.",
           "III THE OSSUARY FIR: DARK, ITS BOUGHS CUT IN POINTS, RISING FROM A HEAP OF SKULLS; AN IRON CHAIN, LITTLE SKULLS FOR BAUBLES,",
           "    TALLOW CANDLES IN DRIPS, AND AN IRON LANCET AT THE TOP WITH A CANDLE IN ITS WINDOW.",
           "IV  THE MOURNING YEW: NEAR BLACK, COBWEBBED, IN A CARVED RELIQUARY; RED CANDLES WEEPING, CAGE LANTERNS, A CROWNED SKULL." } };
