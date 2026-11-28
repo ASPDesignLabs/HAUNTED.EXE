@@ -1,7 +1,7 @@
 /* Snow for the side passages (docs/PLAN-christmas.md, step 2): in December the moss on the blocks' tops becomes snow, with a few
  * icicles; and a falling-snow layer the World Editor can lay, in December or out of it, in one of two kinds: SNOWFALL, flakes
  * drifting down over whatever back wall is there, and OPEN SKY, the back wall broken away onto a night sky with snow coming
- * through. The flakes are drawn each frame at three depths, not baked. A draft for the owner's look; nothing of it is in the game.
+ * through. The flakes are drawn each frame at three depths, not baked. Approved; its tops are the game's art since part 1 of step 3 (src/art/side_art.c), the layers come in part 2.
  *
  *   make build/snowmock && build/snowmock out.png
  */

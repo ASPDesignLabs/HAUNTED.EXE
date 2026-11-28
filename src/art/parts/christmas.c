@@ -445,3 +445,86 @@ static void crawl_art_presents(void) {
         for (int x = 0; x < TS; x++) for (int y = 0; y < TS; y++) crawl_spr[id][x * TS + y] = b[y * TS + x];
     }
 }
+
+
+/* ---- the Santa hat (the owner's approved sheet, media/sheets/christmas/hats_draft4.png; tools/hatmock.c draws it from here): a
+ * cuff of fur round the head, no brim, the red bag slumping over to one side, its tail hanging by the head with the pompom; the
+ * tail bounces; falling, the bag drawn taut up after the pompom. Pinned on a head from where its eyes are recorded ---- */
+static uint32_t xh_hs(int x, int y, uint32_t s) { uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + s * 2246822519u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
+static uint8_t xh_shd(int ramp, float v) { int i = (int)(v * 15.0f + 0.5f); return (uint8_t)(ramp + (i < 0 ? 0 : i > 15 ? 15 : i)); }
+static uint8_t xh_fur(float v) {                                          /* white xh_fur: a cool white, so it never reads as bone */
+    return v > 0.84f ? (uint8_t)(R_GHOST + 15) : v > 0.72f ? (uint8_t)(R_GHOST + 14) : v > 0.60f ? (uint8_t)(R_STONE + 15) : (uint8_t)(R_STONE + 12);
+}
+static float xh_g_bounce, xh_g_lift;                                       /* xh_g_lift: 1 while it falls, the tail blown up by the air */                                                  /* the tail's swing: -1 to 1, from the frame */
+static void xh_hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, const EyeAt *keep) {
+    uint8_t *hb = malloc((size_t)W * H); memset(hb, C_CLEAR, (size_t)W * H);
+    float bt = w < 4 ? 2.0f : w < 7 ? 3.0f : 5.0f;                       /* the cuff's depth */
+    float sag = w < 4 ? 0.6f : w * 0.16f;                                /* its edges fall away round the head */
+    float top = by - bt + 1;                                             /* the cuff's top edge at the middle */
+    /* the bag: discs along a bent line, puffed where it leaves the cuff, thinning to a tail that hangs */
+    float x0 = cx, y0 = top + 0.5f, x1 = cx - flop * w * 0.35f, y1 = top - h * 1.35f;
+    float x2 = cx + flop * (w + 2.5f + 1.2f * xh_g_bounce * flop + 1.5f * xh_g_lift), y2 = by + 0.5f + 0.8f * fabsf(xh_g_bounce);
+    float xm = cx + flop * w * 0.9f, ym = top - h * 0.55f;               /* where it folds over */
+    if (xh_g_lift > 0) {                                                   /* falling: the pompom pulled high, the bag drawn taut after it */
+        float tx = cx + flop * (w * 0.7f + 1.2f * xh_g_bounce * flop), ty = top - h * 2.3f;
+        x2 += (tx - x2) * xh_g_lift; y2 += (ty - y2) * xh_g_lift;
+        xm += (x0 + (x2 - x0) * 0.55f - xm) * xh_g_lift; ym += (y0 + (y2 - y0) * 0.55f - ym) * xh_g_lift;
+        x1 += (x0 + (xm - x0) * 0.5f - x1) * xh_g_lift; y1 += (y0 + (ym - y0) * 0.5f - y1) * xh_g_lift;
+    }
+    for (int i = 0; i <= 300; i++) {
+        float t = i / 300.0f, ax, ay;
+        if (t < 0.55f) { float s = t / 0.55f, u = 1 - s; ax = u * u * x0 + 2 * u * s * x1 + s * s * xm; ay = u * u * y0 + 2 * u * s * y1 + s * s * ym; }
+        else { float s = (t - 0.55f) / 0.45f; ax = xm + (x2 - xm) * s; ay = ym + (y2 - ym) * s * s * 0.6f + (y2 - ym) * s * 0.4f; }
+        float r = t < 0.55f ? w * (1.0f - 0.55f * t / 0.55f) : (w * 0.45f) * (1.0f - (t - 0.55f) / 0.45f) + 0.55f;
+        for (int y = (int)floorf(ay - r); y <= (int)ceilf(ay + r); y++) for (int x = (int)floorf(ax - r); x <= (int)ceilf(ax + r); x++) {
+            float dx = x + 0.5f - ax, dy = y + 0.5f - ay;
+            if (dx * dx + dy * dy > r * r || x < 0 || y < 0 || x >= W || y >= H) continue;
+            if (t < 0.55f && y > top + 1) continue;                     /* the bag goes into the cuff, not past it */
+            float v = 0.58f - 0.30f * (dx * -flop + dy * 0.6f) / (r + 0.01f) - 0.18f * (t > 0.55f) + ((xh_hs(x, y, 3) & 7) == 0) * 0.05f;
+            hb[y * W + x] = xh_shd(R_BLOOD, v);
+        }
+    }
+    for (int i = 0; i < 40; i++) {                                       /* a fold in the velvet, where it bends over */
+        float s = i / 40.0f, u = 1 - s, ax = u * u * (cx + flop * w * 0.2f) + 2 * u * s * (cx - flop * w * 0.05f) + s * s * xm;
+        float ay = u * u * (top - 1) + 2 * u * s * (top - h * 0.9f) + s * s * (ym + 1);
+        int x = (int)ax, y = (int)ay;
+        if (x >= 0 && y >= 0 && x < W && y < H && hb[y * W + x] != C_CLEAR && w >= 4) hb[y * W + x] = xh_shd(R_BLOOD, 0.22f);
+    }
+    float pr = w < 4 ? 1.0f : w * 0.36f + 0.5f;                          /* the pompom, fluffy */
+    for (int y = (int)floorf(y2 - pr - 1); y <= (int)ceilf(y2 + pr + 1); y++) for (int x = (int)floorf(x2 - pr - 1); x <= (int)ceilf(x2 + pr + 1); x++) {
+        float dx = x + 0.5f - x2, dy = y + 0.5f - y2, d = sqrtf(dx * dx + dy * dy), fz = pr + (w >= 4 ? ((xh_hs(x, y, 11) & 3) == 0) * 0.9f - 0.3f : 0);
+        if (d <= fz && x >= 0 && y >= 0 && x < W && y < H) hb[y * W + x] = xh_fur(0.95f - 0.28f * (dx * flop + dy) / (pr + 0.01f) - ((xh_hs(x, y, 9) & 3) == 0) * 0.1f);
+    }
+    float cw = w + (w < 4 ? 0.5f : 1.0f);                                /* the cuff: as wide as the head, its edges curved and frayed */
+    for (int x = (int)floorf(cx - cw); x <= (int)ceilf(cx + cw); x++) {
+        float u = (x + 0.5f - cx) / cw; if (fabsf(u) > 1) continue;
+        float drop = sag * u * u * 1.6f;
+        float yt = top + drop - (w >= 4 && (xh_hs(x, 1, 21) & 3) == 0 ? 1 : 0), yb = by + drop + (w >= 4 && (xh_hs(x, 2, 22) & 3) == 0 ? 1 : 0);
+        if (fabsf(u) > 0.82f) { yt += 1; if (w >= 4) yb -= (fabsf(u) > 0.93f); }   /* its ends rounded */
+        for (int y = (int)floorf(yt); y <= (int)floorf(yb); y++) {
+            if (x < 0 || y < 0 || x >= W || y >= H) continue;
+            float v = 0.86f - 0.20f * (y - yt) / (yb - yt + 0.01f) - 0.14f * (u * flop > 0.4f) + ((xh_hs(x, y, 5) % 5) == 0) * 0.08f - ((xh_hs(x + y, y, 6) % 7) == 0) * 0.1f;
+            hb[y * W + x] = xh_fur(v);
+        }
+        if (w >= 4 && (xh_hs(x, 3, 23) & 3) == 0 && (int)floorf(yt) - 1 >= 0) hb[((int)floorf(yt) - 1) * W + x] = xh_fur(0.75f);   /* tufts into the red */
+    }
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {           /* a dark rim where it meets the air */
+        if (hb[y * W + x] != C_CLEAR || b[y * W + x] != C_CLEAR) continue;
+        int n = 0;
+        for (int k = 0; k < 4; k++) { int xx = x + (k == 0) - (k == 1), yy = y + (k == 2) - (k == 3); if (xx >= 0 && yy >= 0 && xx < W && yy < H && hb[yy * W + xx] != C_CLEAR && hb[yy * W + xx] != C_CLEAR - 1) n++; }
+        if (n) hb[y * W + x] = C_CLEAR - 1;                            /* marked, so the rim does not spread */
+    }
+    for (int i = 0; i < W * H; i++) if (hb[i] == C_CLEAR - 1) hb[i] = R_BLOOD + 1;
+    for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+        if (hb[y * W + x] == C_CLEAR) continue;
+        int eye = 0;                                                    /* never over an eye */
+        for (int e = 0; keep && e < keep->n; e++) if (abs(x - keep->x[e]) <= 1 && abs(y - keep->y[e]) <= 1) eye = 1;
+        if (!eye) b[y * W + x] = hb[y * W + x];
+    }
+    free(hb);
+}
+void crawl_xmas_hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, float bounce, float lift, const EyeAt *keep) {
+    xh_g_bounce = bounce; xh_g_lift = lift;
+    xh_hat(b, W, H, cx, by, w, h, flop, keep);
+    xh_g_bounce = xh_g_lift = 0;
+}

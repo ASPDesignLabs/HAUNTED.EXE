@@ -75,7 +75,8 @@ typedef struct { float x, y, power, radius, phase; int cx, cy, first, count, tor
                                                                       which breathe at three left (docs/PLAN-lights.md, 2); drawing only;
                                                                       look: how it falls as the frame is drawn (LK_*), never in the light map */
 enum { LK_PLAIN, LK_DAPPLE, LK_RED };                                /* thrown through a cage's holes; tinged by red glass (docs/PLAN-lights.md) */
-typedef struct { float x, y, phase; int spr, nfr, flags; } Deco;   /* nfr: frames to cycle through */
+typedef struct { float x, y, phase; int spr, nfr, flags; float born; int hat; } Deco;   /* nfr: frames to cycle through; born, hat: a fallen
+                                                                      skeleton's bones, the time and 1 + its kind, for its Santa hat (drawing only) */
 enum { DF_SWAY = 1,                                                  /* hanging: swings a little, from the top */
        DF_FLIP = 2, DF_FLOAT = 4, DF_SINK = 8,                       /* the Backrooms' things out of place: upside down on the */
        DF_LOOP = 16,                                                 /* ceiling, floating, half sunk; a creature caught in a loop */

@@ -41,6 +41,29 @@ static void sd_draw_spr(Frame *f, int spr, int sx, int sy, int flip, int light, 
             if (n >= 2) sd_px(f, sx - TS / 4 + x, sy - TS / 2 + y, flash ? (uint8_t)C_WHITE : c, light);
         }
 }
+/* Christmas (docs/PLAN-christmas.md): a Santa hat on a skeleton or a charnel rat in a passage, pinned from its picture's eyes as in the
+ * crypt (render_hat), halved as the picture is; the small hat for the rat; the tail bouncing with its step */
+static void sd_draw_hat(Frame *f, int spr, int kind, int sx, int sy, int flip, int light, float bounce) {
+    enum { ROOM = 24, CH = TS + ROOM };
+    static uint8_t cv[TS * CH];
+    const EyeAt *e = &crawl_eyes[spr];
+    if (!e->n) return;
+    memset(cv, C_CLEAR, sizeof cv);
+    int rat = kind == MOB_RAT, flop = e->n == 2 ? 1 : -1;
+    float cx = e->n == 2 ? (e->x[0] + e->x[1]) * 0.5f + 0.5f : e->x[0] - (rat ? 4.0f : 3.5f);
+    if (rat) crawl_xmas_hat(cv, TS, CH, cx, e->y[0] - 4.0f + ROOM, 3.5f, 4.0f, flop, bounce, 0.0f, e);
+    else crawl_xmas_hat(cv, TS, CH, cx, e->y[0] - 3.0f + ROOM, kind == MOB_KNIGHT ? 5.0f : 5.5f, kind == MOB_KNIGHT ? 6.5f : 7.0f, flop, bounce, 0.0f, e);
+    for (int y = 0; y < CH / 2; y++)
+        for (int x = 0; x < TS / 2; x++) {
+            int n = 0; uint8_t c = C_CLEAR;
+            for (int k = 0; k < 4; k++) {
+                int px = x * 2 + (k & 1), py = y * 2 + (k >> 1);
+                uint8_t v = cv[py * TS + (flip ? TS - 1 - px : px)];
+                if (v != C_CLEAR) { n++; c = v; }
+            }
+            if (n >= 2) sd_px(f, sx - TS / 4 + x, sy - TS / 2 - ROOM / 2 + y, c, light);
+        }
+}
 static void sd_blob(Frame *f, float wx, float wy, float r, int ramp, int top) {
     int cx = (int)floorf(wx - SD.camx), cy = (int)floorf(wy - SD.camy), ri = (int)ceilf(r);
     for (int y = -ri; y <= ri; y++) for (int x = -ri; x <= ri; x++) {
@@ -512,6 +535,10 @@ static void sd_render(Frame *f) {
         if (m->way == SW_DROP && m->state != SDM_DIE)              /* the spider's thread, up to where it is tied */
             for (int y = (int)m->aim_y; y < (int)sd_mob_top(m) + 2; y++) sd_px(f, (int)m->x - camx, y - camy, R_BONE + 9, light);
         sd_draw_spr(f, sd_mob_spr(m), (int)m->x - camx, (int)m->y - camy + sink, m->face < 0, light, m->hurt_t > 0.1f || warn);
+        if (crawl_xmas && m->state != SDM_DIE && (m->kind == MOB_SKEL || m->kind == MOB_SHIELD || m->kind == MOB_KNIGHT || m->kind == MOB_RAT)) {   /* Christmas: its hat */
+            int sp = sd_mob_spr(m);
+            sd_draw_hat(f, sp, m->kind, (int)m->x - camx, (int)m->y - camy, m->face < 0, light, sp == KINDS[m->kind].side2 ? 1.0f : -0.6f);
+        }
         if (m->state == SDM_DIE) continue;
         if (m->act == SA_WIND && m->next == SA_THROW) {
             int hx = (int)m->x + m->face * 3 - camx, hy = (int)sd_mob_top(m) + 2 - camy;

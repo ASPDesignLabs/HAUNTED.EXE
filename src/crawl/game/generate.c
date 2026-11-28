@@ -98,7 +98,7 @@ static int pick_rtype(int w, int h) {
 }
 
 static void add_deco_ex(float x, float y, int spr, int nfr, int flags) {
-    if (G.ndecos < MAXDECO) G.decos[G.ndecos++] = (Deco){ x, y, rndf() * 10.0f, spr, nfr, flags };
+    if (G.ndecos < MAXDECO) G.decos[G.ndecos++] = (Deco){ x, y, rndf() * 10.0f, spr, nfr, flags, 0.0f, 0 };
 }
 static void add_deco(float x, float y, int spr) {
     add_deco_ex(x, y, spr, 1, spr == SP_CHAINS ? DF_SWAY : 0);

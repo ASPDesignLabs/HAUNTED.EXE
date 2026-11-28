@@ -98,6 +98,22 @@ snowed in three looks each (look 0 the sheet's; the others hang their icicles el
 row) and the ledge. `draw/side.c` draws them for the tops and ledges while Christmas is on, the look by the cell. Tested as the
 wreaths were (`media/sheets/christmas/game_snow.png`).
 
+**The hats (part 1, built).** `crawl_xmas_hat` in `src/art/parts/christmas.c` (the mock-up's code moved whole; `tools/hatmock.c`
+draws the approved sheet from it, the same to the pixel). In the crypt (`render_hat`, `hat_canvas` in `draw/sprites.c`): on the
+skeleton, the skeleton guard and the Skeleton Knight (the Ill-Fated Knight too), pinned from the picture's eyes, drawn after the
+body and before the eyes so they show over it, with room for 24 rows above the picture; the tail bouncing with the walking
+frames. Struck, the hat leaves the head and drifts down over 1.6 s, rocking, the bag taut after its pompom, onto the top of the
+bones, which keep it: a decoration has `hat` and `born` (`Deco`, set as a skeleton's bones are laid; nothing but the drawing reads
+them, and nothing is saved); not drawn when you stand on the bones. A worn hat and one at rest are kept once drawn (24 shapes);
+with the switch on a frame costs 2.4 ms for 2.1 (the bench). The merchant's hat is drawn into her picture each frame
+(`build_cat`). In a side passage (`sd_draw_hat`, `draw/side.c`): the skeletons and the charnel rat (the small hat), halved as
+their pictures are; none while one dies there. Tested as the rest (`media/sheets/christmas/game_hats.png`: a skeleton and a hat
+at rest on bones, the merchant, a passage's skeleton and a rat); the fall itself seen only far off in the harness; the rat from a
+passage made for the test (the built-in passages have none).
+
+**Part 1 is built**, harness only: nobody has played it, nothing ran under Wine, and the Windows and browser builds have not been
+compiled from this branch (CI builds main only).
+
 ## The snow (step 2, a sheet)
 
 `tools/snowmock.c` (`media/sheets/christmas/snow_draft1.png`). In December the moss on the side passages' tops (`lip` in
@@ -170,3 +186,4 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: step 3 in two parts (the owner). Part 1 begun: the wreaths in the game, harness only. Next: the presents.
 - 28 November 2026: the presents in the game, harness only. Next: the snowed tops and ledges.
 - 28 November 2026: the snowed tops and ledges in the game, harness only. Next: the hats.
+- 28 November 2026: the hats in the game, harness only; part 1 of step 3 done. Next: part 2, the falling-snow layers and the trees.
