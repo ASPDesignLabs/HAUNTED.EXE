@@ -787,5 +787,8 @@ WhereAmI is the first passage in the released levels, on level 2; the kit, slope
 - `node tools/mapedit/test.js`: the fixture read back letter for letter, every option of each written and read back, eleven refusals,
   the five warnings. The editor in Playwright's Chromium: the nine tools, each piece chosen and its pane drawn, a bellows turned and given
   a clock and the export carrying it, no page errors.
+- `make web`: the browser's smoke test failed once and passed the three runs after (what failed was not kept); `?side=7` ran in
+  Playwright's Chromium with no page errors. The World Editor republished (version 18, its title and maps kept), with the Christmas tools
+  of 1.0.0b21.14 (version 17, this session) and these.
 Not played by hand; nothing under Wine. Open: the owner's word on the sheet and their play; the dream in them.
 
