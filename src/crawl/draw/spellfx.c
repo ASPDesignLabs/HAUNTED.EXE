@@ -33,17 +33,17 @@ static uint8_t fx_col(const FxP *p, float u) {
 static void fx_draw_mark(Frame *f, const FxMark *m, float dx, float dy, float horizon) {
     float fade = 1.0f - smoothstepf(m->life - 1.5f, m->life, m->t), young = 1.0f - smoothstepf(0.0f, 0.9f, m->t);
     uint32_t r = m->seed;
-    int n = m->floor ? 260 : 180, cx = (int)floorf(m->x), cy = (int)floorf(m->y);
+    int n = m->floor ? 700 : 520, cx = (int)floorf(m->x), cy = (int)floorf(m->y);
     for (int k = 0; k < n; k++) {
         float a = rng_f(&r) * TAU_F, h = rng_f(&r), keep = rng_f(&r), d;
         float spoke = 0.0f;
         if (m->el == EL_FROST || m->el == EL_PHYS || m->el == EL_LIGHT) {   /* rime feathers, cracks: along spokes */
             int ns = m->el == EL_FROST ? 7 : 5;
             float sa = (float)((int)(a / TAU_F * ns)) * TAU_F / ns + (float)(m->seed % 97) * 0.07f;
-            a = sa + (rng_f(&r) - 0.5f) * (m->el == EL_FROST ? 0.35f : 0.18f) * (1.0f + h);
+            a = sa + (rng_f(&r) - 0.5f) * (m->el == EL_FROST ? 0.35f : 0.05f) * (1.0f + h);   /* cracks are thin */
             d = h * m->r * 1.4f; spoke = 1.0f;
         } else d = sqrtf(h) * m->r;
-        if (keep > fade) continue;
+        if (keep > fade || (m->el != EL_FROST && spoke && (k % 3))) continue;   /* cracks: a third of the points, so they stay lines */
         float ox = cosf(a) * d, oz = sinf(a) * d, px, py, pz;
         if (m->floor) { px = m->x + ox; py = m->y + oz * 1.0f; pz = 0.005f; if (blocks_light((int)px, (int)py)) continue; }
         else {
@@ -59,7 +59,7 @@ static void fx_draw_mark(Frame *f, const FxMark *m, float dx, float dy, float ho
         switch (m->el) {
         case EL_FIRE: c = young > 0.0f && rr < 0.45f && keep < young ? ramp_at(R_FLAME, (int)(6 + 9 * young * (1.0f - rr))) : (uint8_t)(R_STONE + (rr < 0.6f ? 1 : 2 + (int)(keep * 2))); break;
         case EL_FROST: c = rr > 0.8f && keep < 0.5f ? (uint8_t)C_WHITE : ramp_at(R_GLOW, (int)(13 - rr * 6)); break;
-        case EL_LIGHT: c = rr < 0.3f ? (uint8_t)(R_STONE + 1) : young > 0.3f ? ramp_at(R_GOLD, (int)(12 * young)) : (uint8_t)(R_STONE + 2); break;
+        case EL_LIGHT: c = rr < 0.25f ? (uint8_t)(R_STONE + 1) : young > 0.6f ? ramp_at(R_GOLD, (int)(12 * young)) : (uint8_t)(R_STONE + 2); break;
         case EL_POISON: c = ramp_at(R_MOSS, (int)(9 - rr * 4 + (keep < 0.1f ? 4 : 0))); break;
         default: c = (uint8_t)(R_STONE + 1 + (rr > 0.7f)); break;
         }
@@ -91,7 +91,7 @@ static void render_spellfx(Frame *f, float dx, float dy, float horizon) {
         float sc = FOCAL / dep;                                    /* pixels to a cell, here */
         uint8_t c = fx_col(p, u);
         if ((p->flags & PF_TWINKLE) && (hash2(i, (int)(G.t * 24.0)) & 3) == 0) c = C_WHITE;
-        int sz = clampi((int)(p->size * sc * 0.018f + 0.5f), 1, (p->flags & PF_TWINKLE) || p->kind == PK_GOB ? 2 : 3);
+        int sz = clampi((int)(p->size * sc * 0.03f + 0.5f), 1, (p->flags & PF_TWINKLE) || p->kind == PK_GOB ? 3 : 4);
         switch (p->kind) {
         case PK_DOT: fx_px(f, ix, iy, sz, c); break;
         case PK_GOB:
@@ -99,14 +99,14 @@ static void render_spellfx(Frame *f, float dx, float dy, float horizon) {
             else fx_px(f, ix, iy, sz + 1, c);
             break;
         case PK_STREAK: case PK_SHARD: {                          /* drawn along its way: a spark's streak, a splinter's length */
-            float k = p->kind == PK_SHARD ? 0.05f : 0.025f, tx = x - p->vx * k, ty = y - p->vy * k, tz = z - p->vz * k, td, tsx, tsy;
+            float k = p->kind == PK_SHARD ? 0.08f : 0.045f, tx = x - p->vx * k, ty = y - p->vy * k, tz = z - p->vz * k, td, tsx, tsy;
             if (!project(tx, ty, tz, dx, dy, horizon, &tsx, &tsy, &td)) { fx_px(f, ix, iy, 1, c); break; }
             uint8_t head = p->kind == PK_SHARD ? (u < 0.5f ? (uint8_t)C_WHITE : c) : (u < 0.3f ? (uint8_t)C_WHITE : c);
             fx_line(f, ix, iy, (int)tsx, (int)tsy, head, c);
             break; }
         case PK_STAR: {                                            /* a frame's star: a cross, and a smaller one turned */
             if (gentle && p->ramp == C_WHITE) break;
-            int arm = clampi((int)(p->size * sc * 0.22f), 2, 26), dg = arm * 2 / 3;
+            int arm = clampi((int)(p->size * sc * 0.36f), 3, 40), dg = arm * 2 / 3;
             uint8_t edge = p->ramp == C_WHITE ? (uint8_t)(R_GLOW + 12) : ramp_at(p->ramp, p->ramp_lo);
             fx_line(f, ix - arm, iy, ix + arm, iy, C_WHITE, edge); fx_line(f, ix + arm, iy, ix - arm, iy, C_WHITE, edge);
             fx_line(f, ix, iy - arm, ix, iy + arm, C_WHITE, edge); fx_line(f, ix, iy + arm, ix, iy - arm, C_WHITE, edge);
@@ -125,7 +125,7 @@ static void render_spellfx(Frame *f, float dx, float dy, float horizon) {
             float px = p->x, py = p->y, pz = p->z, a = p->ph;
             for (int s = 0; s < 3; s++) {
                 a += (rng_f(&r) - 0.5f) * 1.2f;
-                float nx = px + cosf(a) * 0.14f, ny = py + sinf(a) * 0.14f, nz = pz + (rng_f(&r) - 0.5f) * 0.16f;
+                float nx = px + cosf(a) * 0.22f, ny = py + sinf(a) * 0.22f, nz = pz + (rng_f(&r) - 0.5f) * 0.16f;
                 line3d(f, dx, dy, horizon, px, py, pz, nx, ny, nz, s ? ramp_at(R_GOLD, 10) : (uint8_t)C_WHITE, ramp_at(R_GOLD, 5), s == 2);
                 px = nx; py = ny; pz = nz;
             }

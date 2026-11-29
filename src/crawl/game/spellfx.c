@@ -7,7 +7,8 @@
 enum { FXM_FULL, FXM_GENTLE, FXM_PLAIN };
 enum { PK_DOT, PK_STREAK, PK_GOB, PK_STAR, PK_SHARD, PK_BUBBLE, PK_BRANCH };
 enum { PF_GRAV = 1, PF_BOUNCE = 2, PF_STICK = 4, PF_DRAG = 8, PF_TWINKLE = 16, PF_STUCK = 32, PF_BOUNCED = 64, PF_CURL = 128 };
-#define FX_NP 640
+#define FX_NP 1024
+#define FX_MORE 1.6f                                              /* the owner asked for them bigger: more in each burst */
 #define FX_NMARK 24
 #define FX_NSPEAR 6
 typedef struct { float x, y, z, vx, vy, vz, t, life, size; uint8_t kind, ramp_lo, ramp_hi, alive; int ramp; uint16_t flags; float ph; } FxP;
@@ -88,7 +89,7 @@ static void fx_fly(int i, const Shot *s, float dt) {
     case SHOT_SPLINTER: rate = 20.0f; break;
     default: return;
     }
-    SPX.s_acc[i] += rate * dt;
+    SPX.s_acc[i] += rate * 1.4f * dt;
     while (SPX.s_acc[i] >= 1.0f) {
         SPX.s_acc[i] -= 1.0f;
         float j = fxr();                                           /* spread back along the step it took */
@@ -129,53 +130,53 @@ static void fx_strike(int el, float x, float y, float z, int wall, int alongx, f
     if (wall) { if (alongx) nx = x - G.px > 0.0f ? -1.0f : 1.0f; else ny = y - G.py > 0.0f ? -1.0f : 1.0f; }
     switch (el) {
     case EL_FIRE:                                                  /* a ring of embers thrown out, arcing down, guttering */
-        n = (int)(18 * hard);
+        n = (int)(18 * hard * FX_MORE);
         for (int k = 0; k < n; k++) {
             float a = fxr() * TAU_F, s = 1.2f + fxr() * 2.0f * hard;
             FxP *p = fx_p(PK_DOT, x, y, z, cosf(a) * s + nx * 1.5f, sinf(a) * s + ny * 1.5f, 0.6f + fxr() * 1.8f, 0.5f + fxr() * 0.5f, R_FLAME, 15, 3, PF_GRAV | PF_DRAG | PF_STICK);
             p->size = hard > 1.2f ? 1.5f : 1.0f;
         }
-        for (int k = 0; k < (int)(8 * hard); k++) { float a = fxr() * TAU_F; fx_p(PK_STREAK, x, y, z, cosf(a) * 5.0f + nx * 2.0f, sinf(a) * 5.0f + ny * 2.0f, fxs() * 3.0f, 0.15f, R_FLAME, 15, 11, 0); }
+        for (int k = 0; k < (int)(8 * hard * FX_MORE); k++) { float a = fxr() * TAU_F; fx_p(PK_STREAK, x, y, z, cosf(a) * 5.0f + nx * 2.0f, sinf(a) * 5.0f + ny * 2.0f, fxs() * 3.0f, 0.15f, R_FLAME, 15, 11, 0); }
         fx_p(PK_STAR, x, y, z, 0, 0, 0, 0.06f, R_FLAME, 15, 12, 0)->size = 0.9f * hard;
-        if (wall) fx_mark(EL_FIRE, x, y, z, alongx, 0, 0.16f * hard, 6.0f);
-        else if (hard > 1.2f) fx_mark(EL_FIRE, x, y, 0.0f, 0, 1, 0.45f, 7.0f);   /* Hellfire scorches the floor where it falls */
-        fx_shake(0.25f * hard, x, y);
+        if (wall) fx_mark(EL_FIRE, x, y, z, alongx, 0, 0.16f * hard * 1.6f, 6.0f);
+        else if (hard > 1.2f) fx_mark(EL_FIRE, x, y, 0.0f, 0, 1, 0.7f, 7.0f);   /* Hellfire scorches the floor where it falls */
+        fx_shake(1.4f * 0.25f * hard, x, y);
         if (hard > 1.2f) { SPX.shim_t = 1.1f; SPX.shim_x = x; SPX.shim_y = y; SPX.flash = fmaxf(SPX.flash, 1.5f / 70.0f); }
         break;
     case EL_FROST:                                                 /* it shatters: hard splinters out, a bounce on the floor; a star a frame */
-        n = (int)(14 * hard);
+        n = (int)(14 * hard * FX_MORE);
         for (int k = 0; k < n; k++) {
             float a = fxr() * TAU_F, s = 1.5f + fxr() * 2.5f;
             fx_p(PK_SHARD, x, y, z, cosf(a) * s + nx * 2.0f, sinf(a) * s + ny * 2.0f, 0.4f + fxr() * 1.6f, 0.9f + fxr() * 0.4f, R_GLOW, 15, 9, PF_GRAV | PF_BOUNCE);
         }
-        for (int k = 0; k < 8; k++) fx_p(PK_DOT, x + fxs() * 0.1f, y + fxs() * 0.1f, z + fxs() * 0.1f, fxs() * 0.3f, fxs() * 0.3f, -0.1f, 0.8f, R_GLOW, 15, 6, PF_TWINKLE | PF_DRAG);
+        for (int k = 0; k < (int)(8 * FX_MORE); k++) fx_p(PK_DOT, x + fxs() * 0.1f, y + fxs() * 0.1f, z + fxs() * 0.1f, fxs() * 0.3f, fxs() * 0.3f, -0.1f, 0.8f, R_GLOW, 15, 6, PF_TWINKLE | PF_DRAG);
         fx_p(PK_STAR, x, y, z, 0, 0, 0, 1.0f / 35.0f, C_WHITE, 0, 0, 0)->size = 1.1f * hard;
-        if (wall) fx_mark(EL_FROST, x, y, z, alongx, 0, 0.2f * hard, 5.0f);
-        fx_shake(0.1f * hard, x, y);
+        if (wall) fx_mark(EL_FROST, x, y, z, alongx, 0, 0.2f * hard * 1.6f, 5.0f);
+        fx_shake(1.4f * 0.1f * hard, x, y);
         break;
     case EL_LIGHT:                                                 /* a burst of jagged sparks */
-        for (int k = 0; k < (int)(16 * hard); k++) {
+        for (int k = 0; k < (int)(16 * hard * FX_MORE); k++) {
             float a = fxr() * TAU_F, s = 3.0f + fxr() * 4.0f;
             fx_p(PK_STREAK, x, y, z, cosf(a) * s, sinf(a) * s, fxs() * 3.5f, 0.12f + fxr() * 0.1f, R_GOLD, 12, 7, 0);
         }
         for (int k = 0; k < 3; k++) fx_p(PK_BRANCH, x, y, z, 0, 0, 0, 0.08f, R_GOLD, 12, 9, 0)->ph = fxr() * TAU_F;
         fx_p(PK_STAR, x, y, z, 0, 0, 0, 1.0f / 35.0f, C_WHITE, 0, 0, 0)->size = 0.8f * hard;
-        if (wall) fx_mark(EL_LIGHT, x, y, z, alongx, 0, 0.12f * hard, 3.0f);
-        fx_shake(0.12f * hard, x, y);
+        if (wall) fx_mark(EL_LIGHT, x, y, z, alongx, 0, 0.12f * hard * 1.6f, 3.0f);
+        fx_shake(1.4f * 0.12f * hard, x, y);
         break;
     case EL_POISON:                                                /* the glass in pieces; heavy gobs, falling slow, sticking */
-        for (int k = 0; k < 7; k++) { float a = fxr() * TAU_F, s = 1.0f + fxr() * 1.5f;
+        for (int k = 0; k < (int)(7 * FX_MORE); k++) { float a = fxr() * TAU_F, s = 1.0f + fxr() * 1.5f;
                                       fx_p(PK_SHARD, x, y, z, cosf(a) * s, sinf(a) * s, 0.5f + fxr() * 1.2f, 0.8f, R_GHOST, 14, 9, PF_GRAV | PF_BOUNCE); }
-        for (int k = 0; k < 18; k++) {
+        for (int k = 0; k < (int)(18 * FX_MORE); k++) {
             float a = fxr() * TAU_F, s = 0.4f + fxr() * 1.2f;
             FxP *p = fx_p(PK_GOB, x, y, z, cosf(a) * s, sinf(a) * s, 0.8f + fxr() * 1.4f, 2.0f + fxr() * 1.0f, R_MOSS, 15, 6, PF_GRAV | PF_STICK);
             p->size = 1.0f + fxr();
         }
-        fx_mark(EL_POISON, x, y, 0.0f, 0, 1, 0.5f, 6.0f);
-        fx_shake(0.08f, x, y);
+        fx_mark(EL_POISON, x, y, 0.0f, 0, 1, 0.8f, 6.0f);
+        fx_shake(1.4f * 0.08f, x, y);
         break;
     case EL_SPIRIT:                                                /* a puff, drifting up like smoke */
-        for (int k = 0; k < (int)(14 * hard); k++) {
+        for (int k = 0; k < (int)(14 * hard * FX_MORE); k++) {
             float a = fxr() * TAU_F, s = 0.3f + fxr() * 0.8f;
             FxP *p = fx_p(PK_DOT, x, y, z, cosf(a) * s, sinf(a) * s, 0.4f + fxr() * 0.6f, 0.7f + fxr() * 0.5f, R_PURPLE, 15, 5, PF_DRAG | PF_CURL);
             p->size = 1.0f + fxr() * 0.8f;
@@ -183,14 +184,14 @@ static void fx_strike(int el, float x, float y, float z, int wall, int alongx, f
         fx_p(PK_STAR, x, y, z, 0, 0, 0, 0.05f, R_PURPLE, 15, 12, 0)->size = 0.6f;
         break;
     default:                                                       /* bone: chips and stone dust; a short sharp shake */
-        for (int k = 0; k < (int)(12 * hard); k++) {
+        for (int k = 0; k < (int)(12 * hard * FX_MORE); k++) {
             float a = fxr() * TAU_F, s = 1.5f + fxr() * 2.5f;
             fx_p(PK_SHARD, x, y, z, cosf(a) * s + nx * 2.0f, sinf(a) * s + ny * 2.0f, 0.3f + fxr() * 1.5f, 0.7f, R_BONE, 14, 7, PF_GRAV | PF_BOUNCE);
         }
-        for (int k = 0; k < (int)(10 * hard); k++)
+        for (int k = 0; k < (int)(10 * hard * FX_MORE); k++)
             fx_p(PK_DOT, x + fxs() * 0.08f, y + fxs() * 0.08f, z + fxs() * 0.1f, fxs() * 0.5f + nx * 0.4f, fxs() * 0.5f + ny * 0.4f, 0.1f + fxr() * 0.3f, 0.8f + fxr() * 0.5f, R_STONE, 10, 3, PF_DRAG);
-        if (wall) fx_mark(EL_PHYS, x, y, z, alongx, 0, 0.14f * hard, 6.0f);
-        fx_shake(0.35f * hard, x, y);
+        if (wall) fx_mark(EL_PHYS, x, y, z, alongx, 0, 0.14f * hard * 1.6f, 6.0f);
+        fx_shake(1.4f * 0.35f * hard, x, y);
         break;
     }
 }

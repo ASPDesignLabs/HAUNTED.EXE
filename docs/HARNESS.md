@@ -33,7 +33,7 @@ and `RUMBLE off` as the motors start and stop. `build/host_debug drawncheck <exp
 Debug build switches (`CRAWL_DEBUG`): `CRAWL_SEED=n` (seeds are OR-ed with 1, so 2 and 3 are the
 same), `CRAWL_HASCOMPASS=1` (the compass, already bought), `CRAWL_COMPASSTEST=1` (at a level's start, the bearing from eight places round the exit and each key lying: `EVENT compass_selftest cases n bad n`), `CRAWL_COMPASSLOG=1` (with the compass, what its readout says every five seconds: `EVENT compass LABEL | NUM bear eased`) and `CRAWL_SAVETEST=1` (at a level's start, a page packed and read back for each compass it can hold; prints `EVENT save_selftest cases n bad n`), `CRAWL_LEVEL=n` (start deeper; you start at the merchant), `CRAWL_GEAR=t` (every spell at
 tier t, every rune at the quality an old save's tier t becomes, and an Uncommon piece of level 2t in every
-slot), `CRAWL_RUNES=q` (every rune at quality q, 1 Common to 5 Exquisite), `CRAWL_COINS=n` (Cursed Coins),
+slot), `CRAWL_RUNES=q` (every rune at quality q, 1 Common to 5 Exquisite), `CRAWL_FREECAST=1` (spells cost no spirit: the spells' sheets, docs/PLAN-spellfx.md), `CRAWL_COINS=n` (Cursed Coins),
 `CRAWL_SHRINE=r` (the Rune Shrine's rank, 0 sanctified to 5), `CRAWL_BAG=q` (a bag of quality q, all
 but one place filled with spares), `CRAWL_ABIL=a` (every worn piece with ability a, the `AB_*` number), `CRAWL_GOLD`, `CRAWL_SOULS`, `CRAWL_MAP=1` (prints the map, the plan and a lane
 reachability check), `CRAWL_MAPAT=t`, `CRAWL_TPSECRET=n` / `CRAWL_TPEXIT=1` / `CRAWL_TPALTAR=1` (stand in front of a secret,

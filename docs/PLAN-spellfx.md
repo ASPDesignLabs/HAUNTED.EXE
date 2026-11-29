@@ -42,7 +42,7 @@ The hand kicks as each leaves it, each element its own way (bone hard back, the 
   line (2,616 and 2,615 lines).
 - Frames of each element cast by a scripted person (`CRAWL_LEVEL=3 CRAWL_GEAR=3 CRAWL_ALIGN=111111 CRAWL_MEET=0`, take over
   at 21.5 s, a spell's key, a click at 28 s), at a bat and down the corridor, and turned to the wall:
-  `media/sheets/spellfx/`. Hellfire, the wisps, Amperage, the Lance and the Ballista not yet seen in frames.
+  `media/sheets/spellfx/`. The ultimates (`CRAWL_ALIGN=zczccz CRAWL_FREECAST=1`, the spell held 1.3 s): Firewall, Winter's Lance, Amperage, the Plague Pit, Soul Tether and the Ballista seen in frames (`ultimates.png`). Hellfire and the Seeker Wisps not yet (they are spells of their own, not in the slots `CRAWL_GEAR` fills).
 - `make asan`, the dream for 300 s (seed 5, frames drawn twice a second), `ASAN_OPTIONS=detect_leaks=0`: clean.
 - Not played by hand; not run under Wine; the HELP row not looked at in a frame.
 
@@ -51,3 +51,8 @@ The hand kicks as each leaves it, each element its own way (bone hard back, the 
 - **Session 1 (29 November 2026).** Ideas put to the owner and all approved; built as above; first sheets made for the
   owner. Left: the owner's look and their refinements; frames of the ultimates; HELP's row seen; the README and the page at
   release.
+- **Session 1, later.** The owner asked for them bigger and to see the ultimates. Particles drawn about two thirds larger
+  (`0.03` of a cell's pixels, up to 4), each burst 1.6 times fuller (`FX_MORE`), trails 1.4 times thicker, streaks and stars
+  longer, marks 1.6 times wider and denser, the shake 1.4 times; cracks kept thin (lightning's had filled to a gold blot).
+  `CRAWL_FREECAST=1` (debug) added so the ultimates can be cast in the harness. The dream's log on seed 3 still the build
+  before's. Sheets: `elements_bigger.png`, `ultimates.png`.
