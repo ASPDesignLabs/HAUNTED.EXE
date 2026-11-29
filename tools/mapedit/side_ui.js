@@ -384,6 +384,7 @@ function build() {
         <button class="btn" id="sdUndo" title="Undo (Ctrl+Z)">UNDO</button>
         <button class="btn" id="sdRedo" title="Redo (Ctrl+Y)">REDO</button>
         <button class="btn" id="sdGrid" aria-pressed="true" title="Show the tile grid">GRID</button>
+        <button class="btn" id="sdBehind" aria-pressed="false" title="What is behind: the background and the layers (their rows marked on the map)">BEHIND</button>
         <span class="sep"></span>
         <button class="btn" id="sdZoomOut" title="Zoom out (-)">-</button>
         <span class="num" id="sdZoom">24 PX</span>
@@ -405,6 +406,9 @@ function build() {
   buildTools();
   $('sdUndo').addEventListener('click', undo); $('sdRedo').addEventListener('click', redo);
   $('sdGrid').addEventListener('click', e => { T.grid = !T.grid; e.target.setAttribute('aria-pressed', String(T.grid)); draw(); });
+  $('sdBehind').addEventListener('click', e => { T.marks = !T.marks; e.target.setAttribute('aria-pressed', String(T.marks));
+    if (T.marks) { T.sel = null; setTab('inspect'); const h = $('pBehind'); if (h) h.scrollIntoView({ block: 'start' }); } draw(); });
+  $('sdScroll').addEventListener('scroll', () => { if (T.marks && !T.rafS) T.rafS = requestAnimationFrame(() => { T.rafS = 0; draw(); }); });
   $('sdZoomIn').addEventListener('click', () => zoom(1)); $('sdZoomOut').addEventListener('click', () => zoom(-1));
   document.querySelectorAll('[data-sdtab]').forEach(b => b.addEventListener('click', () => setTab(b.dataset.sdtab)));
   cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -452,6 +456,8 @@ function draw() {
     for (let u = 0; u <= 16; u += 1) { const h = Math.max(0, Math.min(16, c.l + (c.r - c.l) * u / 16)), yy = c.ceil ? h : 16 - h; if (u === 0) g.moveTo(c.x * z, c.y * z + yy * z / 16); else g.lineTo(c.x * z + u * z / 16, c.y * z + yy * z / 16); }
     g.stroke();
   });
+  const tint = { OSSUARY: 'rgba(216,208,189,0.10)', CAVERN: 'rgba(160,110,70,0.16)', SKY: 'rgba(40,70,170,0.28)' }[m.back];   /* the background chosen (2n) */
+  if (tint) { g.fillStyle = tint; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.grid[y * m.w + x] === '.') g.fillRect(x * z, y * z, z, z); }
   if (T.grid && z >= 12) {
     g.strokeStyle = 'rgba(216,208,189,0.08)'; g.lineWidth = 1; g.beginPath();
     for (let x = 0; x <= m.w; x++) { g.moveTo(x * z + 0.5, 0); g.lineTo(x * z + 0.5, H); }
@@ -543,6 +549,12 @@ function draw() {
     if (t.k === 'switch' && +t.timer > 0 && z >= 16) { g.fillStyle = '#e89a3a'; g.font = Math.max(9, z * 0.4) + 'px VT323, monospace'; g.fillText(t.timer + 's', bx * z + z * 0.55, by * z + z * 0.45); }
     if (t.loose && z >= 12) { g.strokeStyle = '#8fc6dc'; g.lineWidth = 1; g.beginPath(); g.moveTo(bx * z + z / 2, by * z + z); g.lineTo(bx * z + z / 2, by * z + z + z * 0.4); g.stroke(); }   /* loose: it will fall */
     if (t.k === 'mob' && z >= 16 && !MOB_ICON[t.kind]) { g.fillStyle = '#d2473b'; g.font = Math.max(10, z * 0.45) + 'px VT323, monospace'; g.fillText(t.kind === 'ANY' ? '?' : t.kind.slice(4, 6), bx * z + 1, by * z + z - 1); }
+  });
+  const onRow = {};
+  if (T.marks) (m.layers || []).forEach((l, i) => {   /* BEHIND: each layer's row, and what it holds (those sharing a row stacked) */
+    const yy = l.row * z, nth = onRow[l.row + (SC.HANGS.has(l.piece) ? 'h' : 's')] = (onRow[l.row + (SC.HANGS.has(l.piece) ? 'h' : 's')] || 0) + 1; g.strokeStyle = 'rgba(143,198,220,0.8)'; g.setLineDash([8, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); g.setLineDash([]);
+    const sx = $('sdScroll').scrollLeft; g.fillStyle = '#8fc6dc'; g.font = Math.max(11, z * 0.45) + 'px VT323, monospace';
+    g.fillText(`${i + 1} ${SC.PIECE_NAMES[l.piece].toUpperCase()} ${(+l.depth).toFixed(2)} ${SC.HANGS.has(l.piece) ? 'HANGING' : 'STANDING'}`, sx + 6, yy + (SC.HANGS.has(l.piece) ? z * 0.6 + (nth - 1) * z * 0.5 : -4 - (nth - 1) * z * 0.5));
   });
   drawPreview(z);                                  /* PREVIEW (2e) */
   const hl = T.hl && T.hl.at;
@@ -804,7 +816,21 @@ function panePassage() {
     <h3>IN IT</h3>
     <div class="kv"><span>Doorways</span><span>${n('door')}</span><span>Platforms</span><span>${n('plat')}</span><span>Falling blocks</span><span>${n('fall')}</span><span>Flows</span><span>${n('flow')}</span>
       <span>Creatures</span><span>${n('mob')}</span><span>Gold, keys, lives</span><span>${n('gold') + n('key') + n('life')}</span><span>Things in all</span><span>${m.things.length} of ${SC.LIM.things}</span></div>
-    <p class="note">Below the foot is a drop: a fall there costs a life. Left and right of the map are stone.</p>`;
+    <p class="note">Below the foot is a drop: a fall there costs a life. Left and right of the map are stone.</p>
+    ${paneBehind()}`;
+}
+function paneBehind() {                            /* what is behind (2n): the far layer, and the layers of pieces */
+  const m = T.map, L = m.layers || [];
+  return `<h3 id="pBehind">WHAT IS BEHIND</h3>
+    <div class="field"><label for="pBack">Background</label><select id="pBack">${SC.BACKS.map(b => opt(b, SC.BACK_NAMES[b], m.back || 'FAR')).join('')}</select></div>
+    <p class="note">Seen wherever the dark is painted, at half the play's pace; the back wall stands in front of it.</p>
+    ${L.map((l, i) => `<div class="well" style="padding:6px;display:flex;flex-direction:column;gap:4px">
+      <div class="row"><select data-lp="${i}">${SC.PIECES.map(p => opt(p, SC.PIECE_NAMES[p], l.piece)).join('')}</select><button class="btn warn" data-ldel="${i}" type="button">REMOVE</button></div>
+      <div class="row"><label>Depth</label><input type="range" data-ld="${i}" min="0.05" max="0.95" step="0.05" value="${l.depth}" style="flex:1"><span class="num">${(+l.depth).toFixed(2)}</span></div>
+      <div class="row"><label>Row</label><input type="number" data-lr="${i}" min="0" max="${m.h}" value="${l.row}"><label>Every</label><input type="number" data-le="${i}" min="0" max="64" step="0.5" value="${l.every == null ? 0 : l.every}"><label>Shade</label><input type="number" data-ls="${i}" min="-1" max="9" value="${l.shade == null ? -1 : l.shade}"></div>
+    </div>`).join('')}
+    ${L.length < SC.MAX_LAYERS ? '<div class="row"><button class="btn" id="pAddLayer" type="button">ADD A LAYER</button></div>' : ''}
+    <p class="note">Layers of pieces between the background and the back wall, behind all that is played, ${SC.MAX_LAYERS} at the most. Depth: the share of the play's pace it scrolls at, 0.1 far and slow, 0.9 near. Row: arches, pillars and mist stand on its top edge (give the floor's row); chains, cobwebs and roots hang from it (give the first open row under the roof). Every: tiles from one piece to the next, 0 its own. Shade: 0 the lightest, 9 the darkest, -1 by its depth. BEHIND, above the map, marks their rows; PLAY shows them.</p>`;
 }
 function wirePassage() {
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -812,6 +838,27 @@ function wirePassage() {
   on('pLevel', 'change', e => change(() => { T.map.level = Math.max(1, Math.min(160, +e.target.value || 1)); }));
   on('pResize', 'click', () => change(() => SC.resize(T.map, +$('pW').value, +$('pH').value, false)));
   on('pResizeB', 'click', () => change(() => SC.resize(T.map, +$('pW').value, +$('pH').value, true)));
+  on('pBack', 'change', e => change(() => { T.map.back = e.target.value === 'FAR' ? undefined : e.target.value; }));
+  on('pAddLayer', 'click', () => change(() => { const m = T.map; m.layers = m.layers || []; const fl = floorRow(m);
+    m.layers.push({ piece: 'ARCHES', depth: Math.max(0.05, 0.5 - m.layers.length * 0.1), row: fl, every: null, shade: -1 }); T.marks = true; }));
+  const L = () => T.map.layers || [];
+  document.querySelectorAll('#sdPane [data-lp]').forEach(el => el.addEventListener('change', e => change(() => { const l = L()[+el.dataset.lp]; l.piece = e.target.value;
+    if (SC.HANGS.has(l.piece) && l.row === floorRow(T.map)) l.row = roofRow(T.map); else if (!SC.HANGS.has(l.piece) && l.row === roofRow(T.map)) l.row = floorRow(T.map); })));
+  document.querySelectorAll('#sdPane [data-ldel]').forEach(el => el.addEventListener('click', () => change(() => { L().splice(+el.dataset.ldel, 1); })));
+  document.querySelectorAll('#sdPane [data-ld]').forEach(el => {
+    el.addEventListener('input', e => { el.nextElementSibling.textContent = (+e.target.value).toFixed(2); });
+    el.addEventListener('change', e => change(() => { L()[+el.dataset.ld].depth = Math.max(0.05, Math.min(0.95, +e.target.value)); })); });
+  document.querySelectorAll('#sdPane [data-lr]').forEach(el => el.addEventListener('change', e => change(() => { L()[+el.dataset.lr].row = Math.max(0, Math.min(T.map.h, +e.target.value | 0)); })));
+  document.querySelectorAll('#sdPane [data-le]').forEach(el => el.addEventListener('change', e => change(() => { const v = +e.target.value; L()[+el.dataset.le].every = v > 0 ? Math.max(1, Math.min(64, v)) : null; })));
+  document.querySelectorAll('#sdPane [data-ls]').forEach(el => el.addEventListener('change', e => change(() => { L()[+el.dataset.ls].shade = Math.max(-1, Math.min(9, +e.target.value | 0)); })));
+}
+function floorRow(m) {                             /* the commonest row with open air over stone: where pieces stand */
+  const c = {}; for (let x = 0; x < m.w; x++) for (let y = m.h - 1; y > 0; y--) if (SC.SOLID.has(m.grid[y * m.w + x]) && !SC.SOLID.has(m.grid[(y - 1) * m.w + x])) { c[y] = (c[y] || 0) + 1; break; }
+  const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k == null ? m.h - 1 : +k;
+}
+function roofRow(m) {                              /* the commonest first open row under stone, from the top */
+  const c = {}; for (let x = 0; x < m.w; x++) for (let y = 0; y < m.h - 1; y++) if (SC.SOLID.has(m.grid[y * m.w + x]) && !SC.SOLID.has(m.grid[(y + 1) * m.w + x])) { c[y + 1] = (c[y + 1] || 0) + 1; break; }
+  const k = Object.keys(c).sort((a, b) => c[b] - c[a])[0]; return k == null ? 1 : +k;
 }
 function paneThing(t) {
   let h = `<h2>${esc(SC.label(t, E.DATA.kinds).toUpperCase())}</h2><div class="row"><label>x</label>${numIn('tX', t.x, 0, T.map.w - 1)}<label>y</label>${numIn('tY', t.y, 0, T.map.h - 1)}</div>`;

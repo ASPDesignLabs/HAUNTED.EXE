@@ -22,6 +22,14 @@ enum { SDT_DOOR, SDT_PLAT, SDT_FALL, SDT_FLOW, SDT_MOB, SDT_GOLD, SDT_KEY, SDT_L
  * from its top. What the cut leaves open is the dark behind */
 #define SD_CUTS 1024
 typedef struct { uint8_t x, y; int8_t l, r; uint8_t ceil; } SdCut;
+/* what is behind (the owner, 29 November; docs/PLAN-side.md 2n). BACK FAR|OSSUARY|CAVERN|SKY: the far layer seen through the dark (.),
+ * at half the pace; FAR, the crypt's far wall, unless told. LAYER piece depth row [EVERY tiles] [SHADE n]: a layer of pieces between the
+ * far layer and the back wall, scrolling at depth (0.05 to 0.95) of the play's pace, the pieces standing on (or, for webs and roots,
+ * hanging from) the row, one every EVERY tiles, darkened SHADE steps (0 to 9; its own by its depth unless told). Drawing only */
+enum { SBK_FAR, SBK_OSSUARY, SBK_CAVERN, SBK_SKY, NSBK };
+enum { SLY_ARCHES, SLY_PILLARS, SLY_CHAINS, SLY_WEBS, SLY_MIST, SLY_ROOTS, NSLY };
+#define SD_LAYERS 8
+typedef struct { uint8_t piece; int8_t shade; int16_t row; float depth, every; } SdLayer;
 /* The builder's kit (the owner, 27 November; side_kit.c), with the letters S (wet slate: a floor slow to start on and slow to stop)
  * and W (cobweb: slows the caster and what flies through it; fire burns it away for the visit).
  * CHAIN x y h: a chain hanging h tiles from (x, y), climbed with up and down, jumped from; OFF: hauled up till a trigger drops it.
@@ -165,7 +173,8 @@ _Static_assert(NTU <= 64, "the tuned bits fit");
 static int sd_tune_of(const char *name) { for (int k = 0; k < NTU; k++) if (!strcmp(TUNE[k].name, name)) return k; return -1; }
 typedef struct { char name[40]; int w, h; uint8_t t[SD_H][SD_W]; SdThing th[SD_THINGS]; int nth; float tune[NTU]; uint64_t tuned;
                  SdHaz hz[SD_HAZ]; int nhz; int16_t hzc[SD_HZC][2]; int nhzc; SdTrig tr[SD_TRIGS]; int ntr;
-                 int16_t cpc[SD_CPC][2]; int ncpc; SdCut cut[SD_CUTS]; int ncut; } SdLevel;   /* cpc: the coin crabs' ways (CPATH); cut: slopes */
+                 int16_t cpc[SD_CPC][2]; int ncpc; SdCut cut[SD_CUTS]; int ncut;
+                 uint8_t back; SdLayer lay[SD_LAYERS]; int nlay; } SdLevel;   /* cpc: the coin crabs' ways (CPATH); cut: slopes */
 /* the crypt's traps in side view: each kind in the shape of its own (docs/PLAN-side.md, 2d) */
 static int sd_haz_family(int k) {
     switch (k) {
@@ -261,6 +270,32 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
             if (n < 3 || iv[1] < 0 || iv[2] < 0 || iv[1] >= L->w || iv[2] >= L->h) SDBAD("HZC wants a cell in the map");
             L->hzc[L->nhzc][0] = (int16_t)iv[1]; L->hzc[L->nhzc][1] = (int16_t)iv[2];
             L->nhzc++; L->hz[L->nhz - 1].nc++;
+            continue;
+        }
+        if (!strcmp(op, "BACK")) {                                  /* what is seen through the dark (2n) */
+            static const char *const BK[NSBK] = { "FAR", "OSSUARY", "CAVERN", "SKY" };
+            int b = -1;
+            for (int k = 0; k < NSBK && n > 1; k++) if (!strcmp(w[1], BK[k])) b = k;
+            if (b < 0) SDBAD("BACK is FAR, OSSUARY, CAVERN or SKY: %.20s", n > 1 ? w[1] : "");
+            L->back = (uint8_t)b;
+            continue;
+        }
+        if (!strcmp(op, "LAYER")) {                                 /* LAYER piece depth row [EVERY tiles] [SHADE n] (2n) */
+            static const char *const LY[NSLY] = { "ARCHES", "PILLARS", "CHAINS", "WEBS", "MIST", "ROOTS" };
+            if (L->nlay >= SD_LAYERS) SDBAD("more than %d layers", SD_LAYERS);
+            int pc = -1;
+            for (int k = 0; k < NSLY && n > 1; k++) if (!strcmp(w[1], LY[k])) pc = k;
+            if (pc < 0 || n < 4) SDBAD("LAYER wants ARCHES, PILLARS, CHAINS, WEBS, MIST or ROOTS, a depth and a row");
+            SdLayer y = { (uint8_t)pc, -1, (int16_t)iv[3], fv[2], 0.0f };
+            for (int i = 4; i + 1 < n; i++) {
+                if (!strcmp(w[i], "EVERY")) y.every = (float)atof(w[++i]);
+                else if (!strcmp(w[i], "SHADE")) y.shade = (int8_t)atoi(w[++i]);
+            }
+            if (y.depth < 0.05f || y.depth > 0.95f) SDBAD("a layer's depth is 0.05 to 0.95 of the play's pace");
+            if (y.row < 0 || y.row > L->h) SDBAD("a layer's row is in the map");
+            if (y.every != 0.0f && (y.every < 1.0f || y.every > 64.0f)) SDBAD("a layer's pieces come every 1 to 64 tiles");
+            if (y.shade < -1 || y.shade > 9) SDBAD("a layer's shade is 0 to 9");
+            L->lay[L->nlay++] = y;
             continue;
         }
         if (!strcmp(op, "CUT")) {                                   /* CUT x y l r [CEIL]: a slope cut in a stone tile (2k) */

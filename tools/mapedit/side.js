@@ -31,6 +31,11 @@ const NEED = { door: 4, plat: 8, fall: 3, flow: 7, mob: 4, gold: 4, key: 4, life
 /* things to dodge (the owner, 29 November; the game's side_dodge.c, docs/PLAN-side.md 2m). A way: E NE N NW W SW S SE; a flame's and a
    jut's E N W S (a jut's the way its points go). The game's own numbers where the text leaves them out */
 const WAYS8 = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'], WAYS4 = ['E', 'N', 'W', 'S'];
+/* what is behind (the owner, 29 November; the game's sd_draw_back and sd_draw_layers, docs/PLAN-side.md 2n): the far layer seen through
+   the dark, and up to eight layers of pieces between it and the back wall; drawing only */
+const BACKS = ['FAR', 'OSSUARY', 'CAVERN', 'SKY'], BACK_NAMES = { FAR: 'The far crypt wall', OSSUARY: 'An ossuary', CAVERN: 'Cavern rock', SKY: 'The night sky' };
+const PIECES = ['ARCHES', 'PILLARS', 'CHAINS', 'WEBS', 'MIST', 'ROOTS'], PIECE_NAMES = { ARCHES: 'Arches', PILLARS: 'Pillars', CHAINS: 'Hanging chains', WEBS: 'Cobwebs', MIST: 'Mist', ROOTS: 'Roots' };
+const PIECE_EVERY = { ARCHES: 5, PILLARS: 7, CHAINS: 3, WEBS: 6, MIST: 20, ROOTS: 4 }, HANGS = new Set(['CHAINS', 'WEBS', 'ROOTS']), MAX_LAYERS = 8;
 const WAY_NAMES = { E: 'east', NE: 'up and east', N: 'up', NW: 'up and west', W: 'west', SW: 'down and west', S: 'down', SE: 'down and east' };
 const DODGE = { spout: { speed: 7, warn: 0.5 }, leap: { warn: 0.6 }, jut: { out: 1, warn: 0.4 }, flame: { warn: 0.6 } };
 const DODGE_SAYS = {
@@ -199,6 +204,8 @@ function exportText(m) {
         for (let x = 0; x < m.w; x++) r += falls.has(x + ',' + y) ? 'F' : m.grid[y * m.w + x];
         out.push(`ROW "${r}"`);
     }
+    if (m.back && m.back !== 'FAR') out.push('BACK ' + m.back);
+    (m.layers || []).forEach(l => out.push(`LAYER ${l.piece} ${num(l.depth)} ${l.row | 0}` + (l.every != null && +l.every > 0 ? ' EVERY ' + sec(l.every) : '') + (l.shade != null && l.shade >= 0 ? ' SHADE ' + (l.shade | 0) : '')));
     (m.cuts || []).forEach(c => { if (CUTTABLE.has(m.grid[c.y * m.w + c.x])) out.push(`CUT ${c.x} ${c.y} ${c.l} ${c.r}${c.ceil ? ' CEIL' : ''}`); });
     m.things.forEach(t => { if (!(defaultFall(t) && falls.has(t.x + ',' + t.y))) out.push(line(t)); });
     (m.trigs || []).forEach(g => out.push(trigLine(g)));
@@ -263,6 +270,19 @@ function parse(text, kindIds, tuneNames) {
             if (!lastHaz) return bad('HZC before any HAZ');
             if (!(iv[1] >= 0 && iv[2] >= 0 && iv[1] < m.w && iv[2] < m.h)) return bad('HZC wants a cell in the map');
             lastHaz.cells.push([iv[1], iv[2]]); continue;
+        }
+        if (op === 'BACK') { if (!BACKS.includes(w[1])) return bad('BACK is FAR, OSSUARY, CAVERN or SKY: ' + (w[1] || '')); m.back = w[1]; continue; }
+        if (op === 'LAYER') {                                   /* a layer of pieces behind (2n) */
+            m.layers = m.layers || [];
+            if (m.layers.length >= MAX_LAYERS) return bad(`more than ${MAX_LAYERS} layers`);
+            if (!PIECES.includes(w[1]) || w.length < 4) return bad('LAYER wants ARCHES, PILLARS, CHAINS, WEBS, MIST or ROOTS, a depth and a row');
+            const l = { piece: w[1], depth: fv[2], row: iv[3], every: null, shade: -1 };
+            for (let i = 4; i + 1 < w.length; i++) { if (w[i] === 'EVERY') l.every = parseFloat(w[++i]); else if (w[i] === 'SHADE') l.shade = parseInt(w[++i], 10); }
+            if (!(l.depth >= 0.05 && l.depth <= 0.95)) return bad("a layer's depth is 0.05 to 0.95 of the play's pace");
+            if (!(l.row >= 0 && l.row <= m.h)) return bad("a layer's row is in the map");
+            if (l.every != null && !(l.every >= 1 && l.every <= 64)) return bad("a layer's pieces come every 1 to 64 tiles");
+            if (!(l.shade >= -1 && l.shade <= 9)) return bad("a layer's shade is 0 to 9");
+            m.layers.push(l); continue;
         }
         if (op === 'CUT') {                                     /* a slope (2k) */
             if (!(iv[1] >= 0 && iv[2] >= 0 && iv[1] < m.w && iv[2] < m.h) || w.length < 5) return bad('CUT wants a tile in the map and its two heights');
@@ -778,7 +798,7 @@ function fxSim(m, t, seed) {
     return S;
 }
 
-const API = { WAYS8, WAYS4, WAY_NAMES, DODGE, DODGE_SAYS, CUTTABLE, GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
+const API = { BACKS, BACK_NAMES, PIECES, PIECE_NAMES, PIECE_EVERY, HANGS, MAX_LAYERS, WAYS8, WAYS4, WAY_NAMES, DODGE, DODGE_SAYS, CUTTABLE, GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
               blank, add, newTag, at, resize, exportText, exportC, parse, check, label, FX_KINDS, FX_CELLS, FX_EMITS, FX_DEF, FX_SAYS, censerGeom, censerAt, censerCheck, fxSim };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SideCore = API;
 })(typeof window !== 'undefined' ? window : globalThis);

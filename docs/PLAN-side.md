@@ -475,6 +475,39 @@ Every one takes `OFF` and `TAG`; with a clock ON runs it and OFF stops it; witho
   laid in stone or with no stone behind them. Things to dodge may be a trigger's target.
 - **Built in**: `SIDE_TEXT[7]`, *Things to Dodge*, each in a bay (`?side=7` in the browser; `tools/mapedit/fixtures/side_dodge.txt`).
 
+### 2n. The World Editor's tools regrouped; what is behind (session 15, 29 November 2026)
+
+The owner: a way to take up the tile or thing being worked with; a bank of nine tools used often, in a grid; the long list of tools
+put behind buttons that open into pop-outs, things of one kind as one tool whose form changes when clicked after being placed, grouped
+by use (damage, logic, collectables, creatures, building with slopes in it); a background chosen for the passage in place of painting
+it, from a few made for it, and more parallax layers defined in the editor. Asked and settled: the ways (doorways, platforms, lifts,
+ledges, falling blocks, chains, springboards, belts, water, bellows) in Logic, and torches, snow and trees in a sixth group, Dressing;
+the four backgrounds on the first sheet; layers as pieces from a library with settings, not painted; layers behind the play only.
+- **The tools** (`side_ui.js`): Select, Erase and Pick; what is in hand, with its form; six buttons, BUILDING (tiles; slopes with their
+  two boxes), DAMAGE (spikes and poison, fire, the crypt's traps folded by run), LOGIC (ways, controls), COLLECTABLES, CREATURES,
+  DRESSING, each opening its pop-out beside the column (Esc or a click away closes it). Families (`FAMS`): spikes (the five letters),
+  spikes that jut, spouts (eight ways, then aimed), flames, bellows, doorways, platforms and lifts, belts, water, switches, bell stones,
+  gold, keys, powerups, vermin, snow, trees: a family's tool clicked on one of its own gives that one its next form, keeping the rest;
+  R (Shift-R back) steps the form in hand. **Pick**: the tool, I, Alt-click or the middle button: the tool that lays what is under it, a
+  thing's settings with it (laid copies carry its clock, its way and the rest; not its name, its cells or its way painted). **The
+  bank**: nine slots under the buttons, kept in this browser for every passage (`cme.sbank`): a right-click on a tool, a drag onto a
+  slot, or BANK WHAT IS IN HAND puts one in (a pick's settings with it); keys 1 to 9 take one out; a right-click on a slot empties it.
+- **What is behind** (the text, 2b, gains two lines; drawing only; `draw/side.c`'s `sd_draw_back`, `sd_draw_layers`):
+
+```
+BACK FAR|OSSUARY|CAVERN|SKY            ; the far layer seen wherever the dark (.) is, at half the pace: FAR the crypt's far wall, as
+                                       ; before (unless told); OSSUARY niches of skulls and long bones; CAVERN wet rock, cracked;
+                                       ; SKY the night, its stars slower still, a moon
+LAYER piece depth row [EVERY tiles] [SHADE n]   ; ARCHES, PILLARS, CHAINS, WEBS, MIST or ROOTS, scrolling at depth (0.05 to 0.95) of
+                                       ; the play's pace, standing on the row's top edge (arches, pillars, mist) or hanging from it
+                                       ; (chains, webs, roots); one every EVERY tiles (their own: 5, 7, 3, 6, 20, 4); SHADE 0 the
+                                       ; lightest to 9, by its depth unless told. At most eight, the farthest drawn first, all behind
+                                       ; the back wall
+```
+  The World Editor: WHAT IS BEHIND in the passage's pane (nothing chosen), its background and its layers (piece, depth, row, every,
+  shade, remove, add); BEHIND above the map opens it and marks each layer's row, labelled; the dark is tinted to the background chosen.
+  PLAY shows them. Drafts, on the sheet `media/sheets/side/behind_draft.png` for the owner's word.
+
 ## 3. Steps
 
 | Step | What | State |
@@ -791,4 +824,17 @@ WhereAmI is the first passage in the released levels, on level 2; the kit, slope
   Playwright's Chromium with no page errors. The World Editor republished (version 18, its title and maps kept), with the Christmas tools
   of 1.0.0b21.14 (version 17, this session) and these.
 Not played by hand; nothing under Wine. Open: the owner's word on the sheet and their play; the dream in them.
+
+**Session 15 (29 November 2026): the tools regrouped, and what is behind (2n).** Built as 2n says. Tested, harness and Chromium only:
+- The editor in Playwright's Chromium: the six categories and their tools; choosing one closes its pop-out; a placed floor jut clicked
+  with its family's tool became a roof's; R stepped the form in hand; Alt-click on a spout took it up with its clock, and the copy laid
+  carried it; the bank kept it and gave it back on 1; painted spikes clicked again turned; a right-click banked a key; BEHIND opened the
+  pane, the night sky and a seventh layer (turned to chains, its row moved to the roof) reached the export; no page errors.
+- `node tools/mapedit/test.js`: `fixtures/side_backs.txt` (every piece) read back letter for letter, BACK FAR never written, seven
+  refusals; the game's reader refuses the same with the same words.
+- Nothing else moved: the far wall draws as before, twenty frames of passages 0, 1, 4, 6 and 7 byte for byte the build before's; the
+  dream's logs (the crypt, seed 1, 1,500 s; passages 0, 1, 4 and 6, the small things' and the spikes', 240 s) line for line.
+- `make asan`: the passage with all six layers, under the ossuary and the sky, 90 s each: clean.
+- The cost: a frame of that passage 0.78 ms with the far wall alone, 2.47 ms with all six layers over the ossuary (2.36 under the sky),
+  the native harness; slower in the browser. Not played by hand; nothing under Wine. Open: the owner's word on the sheet.
 

@@ -342,6 +342,23 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
     const q2 = SC.parse(head + 'CUT 4 7 0 16\n', ids); if (!q2.error || !/not stone/.test(q2.error)) fail('CUT on the spiked block should be refused: ' + (q2.error || 'it was read'));
     console.log('side passages: spikes every way and the spiked block read back; no slope cut from the block');
 }
+/* what is behind (docs/PLAN-side.md, 2n): the background and the layers read and written back; the refusals */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_backs.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_backs: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_backs does not read back letter for letter');
+        if (r.map.back !== 'OSSUARY' || (r.map.layers || []).length !== 6 || r.map.layers[1].every !== 9) fail('side_backs: the background or the layers were not read');
+        const far = JSON.parse(JSON.stringify(r.map)); far.back = 'FAR'; if (/BACK/.test(SC.exportText(far))) fail('the far wall is the game\'s own: BACK FAR should not be written');
+    }
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#'.repeat(20) : '#' + '.'.repeat(18) + '#')}"`).join('\n') + '\nDOOR 9 7 0\n';
+    [['BACK MOON', /FAR, OSSUARY/], ['LAYER TREES 0.5 8', /ARCHES/], ['LAYER ARCHES 1.5 8', /0.05 to 0.95/], ['LAYER ARCHES 0.5 40', /row/], ['LAYER MIST 0.5 8 EVERY 99', /1 to 64/], ['LAYER WEBS 0.5 2 SHADE 12', /0 to 9/]]
+        .forEach(([l, re]) => { const b = SC.parse(head + l + '\n', ids); if (!b.error || !re.test(b.error)) fail(`${l} should be refused (${re}): ${b.error || 'it was read'}`); });
+    const nine = head + Array.from({ length: 9 }, () => 'LAYER MIST 0.5 8').join('\n') + '\n', q = SC.parse(nine, ids);
+    if (!q.error || !/more than 8/.test(q.error)) fail('a ninth layer should be refused');
+    console.log('side passages: what is behind read back; refusals');
+}
 /* things to dodge (docs/PLAN-side.md, 2m): the fixture read and written back; every option of each; the reader's refusals; the checks */
 {
     const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
