@@ -56,3 +56,6 @@ The hand kicks as each leaves it, each element its own way (bone hard back, the 
   longer, marks 1.6 times wider and denser, the shake 1.4 times; cracks kept thin (lightning's had filled to a gold blot).
   `CRAWL_FREECAST=1` (debug) added so the ultimates can be cast in the harness. The dream's log on seed 3 still the build
   before's. Sheets: `elements_bigger.png`, `ultimates.png`.
+- **Session 1, end.** The owner approved the effects as they stand in `elements_bigger.png` and `ultimates.png` and asked
+  that they stay on this branch for now: not on main, not released. Left: the owner's hand on them; Hellfire and the wisps
+  seen in frames; HELP's row seen; at release, the README, the page and the notes.
