@@ -342,6 +342,33 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
     const q2 = SC.parse(head + 'CUT 4 7 0 16\n', ids); if (!q2.error || !/not stone/.test(q2.error)) fail('CUT on the spiked block should be refused: ' + (q2.error || 'it was read'));
     console.log('side passages: spikes every way and the spiked block read back; no slope cut from the block');
 }
+/* things to dodge (docs/PLAN-side.md, 2m): the fixture read and written back; every option of each; the reader's refusals; the checks */
+{
+    const SC = require('./side.js'), ids = DATA.kinds.map(k => k.id);
+    const txt = fs.readFileSync(path.join(__dirname, 'fixtures', 'side_dodge.txt'), 'utf8'), r = SC.parse(txt, ids);
+    if (r.error) fail(`side_dodge: line ${r.line}: ${r.error}`);
+    else {
+        if (SC.exportText(r.map) !== txt) fail('side_dodge does not read back letter for letter');
+        const cs = SC.check(r.map).filter(c => c.sev === 'error'); if (cs.length) fail('side_dodge: ' + cs[0].msg);
+        const n = k => r.map.things.filter(t => t.k === k).length;
+        if (n('spout') !== 3 || n('leap') !== 1 || n('wheel') !== 1 || n('jut') !== 3 || n('flame') !== 2 || n('bellows') !== 2) fail('side_dodge: the things to dodge were not all read');
+        const aimed = r.map.things.find(t => t.k === 'spout' && t.aim > 0), step = r.map.things.find(t => t.k === 'jut' && t.step != null);
+        if (!aimed || aimed.aim !== 10 || !step || step.step !== 0.35 || step.way !== 'S') fail('side_dodge: AIM or STEP was not read');
+    }
+    const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#'.repeat(20) : '#' + ','.repeat(18) + '#')}"`).join('\n') + '\nDOOR 9 7 0\n';
+    const every = ['SPOUT 3 4 NW AIM 6 CLOCK 1.5 AT 0.5 SPEED 9.0 WARN 0.2 OFF TAG s1', 'LEAP 4 7 3 CLOCK 2.0 AT 1.0 WARN 0.3 TAG l1', 'WHEEL 10 4 2 3.0 CCW AT 45 OFF TAG w1',
+        'JUT 12 7 2 N CLOCK 0.5 2.0 AT 0.3 TAG j1', 'JUT 1 3 3 E OUT 2.0 STEP 0.5', 'JUT 5 1 2 S WARN 1.0', 'FLAME 18 6 W 5 CLOCK 1.0 1.0 AT 0.5 WARN 0.2 TAG f1', 'FLAME 6 1 S 3 OFF TAG f2',
+        'BELLOWS 17 7 NW 4.5 8 WIDTH 2 CLOCK 1.0 2.0 AT 0.5 TAG b1', 'BELLOWS 2 7 N 12 5'];
+    const q = SC.parse(head + every.join('\n') + '\n', ids);
+    if (q.error) fail('every option of the things to dodge should read: ' + q.error);
+    else if (SC.exportText(q.map) !== head + every.join('\n') + '\n') fail('every option of the things to dodge should read back as written:\n' + SC.exportText(q.map).split('\n').slice(14).join('\n'));
+    [['SPOUT 3 4 UP', /way/], ['FLAME 3 4 NE 3', /way/], ['JUT 3 4 2 NW', /way/], ['LEAP 3 4 20', /1 to 16/], ['WHEEL 3 4 9 2', /1 to 8/], ['WHEEL 3 4 2 0.1', /half a second/],
+     ['SPOUT 3 4 E CLOCK 0.1', /0.4 to 120/], ['JUT 18 4 4 N', /off the map/], ['BELLOWS 3 4 E 30 4', /0.5 to 20/], ['BELLOWS 3 4 E 4 4 WIDTH 9', /1 to 8/], ['FLAME 3 4 E 20', /1 to 16/]]
+        .forEach(([l, re]) => { const b = SC.parse(head + l + '\n', ids); if (!b.error || !re.test(b.error)) fail(`${l} should be refused (${re}): ${b.error || 'it was read'}`); });
+    const w = SC.parse(head + 'SPOUT 1 4 W\nLEAP 5 7 2\nJUT 8 7 2 N\nJUT 8 3 1 N CLOCK 1.0 1.0\n', ids).map, ws = SC.check(w).map(c => c.msg).join(' | ');
+    if (!/facing into stone/.test(ws) || !/never spits/.test(ws) || !/never leaps/.test(ws) || !/never come out/.test(ws) || !/no stone behind/.test(ws)) fail('the things to dodge should be warned of: ' + ws);
+    console.log('side passages: the things to dodge read back, every option; refusals and checks');
+}
 /* run I's traps in a passage (docs/PLAN-side.md, 2e): the fixture read and written back; every emitter option; the censer's clearance;
  * the PREVIEW's run: wax settling, the bowl swinging, the haze kept to its reach */
 {

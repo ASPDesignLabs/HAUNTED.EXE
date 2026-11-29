@@ -431,6 +431,50 @@ with a spiked tile that causes damage from all sides."
   is, the dream's logs line for line the build before's: seed 1 1,500 s, passages 0, 1, 4 and 6 and the small-things passage with its
   vermin. `make asan` clean on the dream in it and the scripted person.
 
+### 2m. Things to dodge (session 14, 29 November 2026)
+
+The owner: "a few more hazards and traps, with a focus on encouraging the player to move or dodge out of the way. Fireballs are always
+good, as are spikes that appear from the ground, ceiling, or wall. A flamethrower with customizable length of the flame and timers. An
+object that pushes the player, invisibly, emitted from a stationary object. I should be able to define the intensity and direction,
+along with the usual triggers." Asked and settled: all four fireballs (a spout in a wall, one aimed at the caster, one leaping from a
+pit, a fire wheel); spikes sent out by a clock or by a step, and triggers; a bellows whose push moves the caster only; draft art and a
+sheet, the dream not taught them (as the kit). All in `game/side_dodge.c` (after `side_vermin.c`), drawn by `sd_draw_dodge` in
+`draw/side.c`, procedural, no tiles of their own but the spikes'. The text (2b) gains six things; a way is `E NE N NW W SW S SE`, a
+flame's and a jut's `E N W S`:
+
+```
+SPOUT x y way [AIM reach] [CLOCK every [AT s]] [SPEED tiles] [WARN s]   ; a stone boss in the wall, its mouth on its way; it glows WARN
+                               ; (0.5) and spits the dead's fireball (SS_FIREBALL, blamed on the passage) at SPEED (7) tiles a second;
+                               ; AIM: its mouth turns to the caster within reach, nothing between, and it spits only then, at where they were
+LEAP x y h [CLOCK every [AT s]] [WARN s]   ; bubbles WARN (0.6), then a fireball leaps straight up h tiles (1 to 16) and falls back
+WHEEL x y len secs [CCW] [AT deg]          ; two fireballs a tile on a bar len tiles (1 to 8), a turn every secs; ON turns, OFF stops,
+                               ; FLIP turns it about (as a belt)
+JUT x y n N|S|W|E [CLOCK out in [AT s]] [OUT s] [STEP s] [WARN s]   ; spikes hidden in n open tiles beside their stone (along a row up or
+                               ; down, down a column left or right); a rattle WARN (0.4) with their tips showing, out OUT (1) seconds;
+                               ; STEP: the caster within two tiles before their points sets them off, the rattle STEP's seconds
+FLAME x y E|N|W|S len [CLOCK on off [AT s]] [WARN s]   ; an iron nozzle; it sputters WARN (0.6), then its flame runs len tiles (1 to 16)
+                               ; short of stone, lit on seconds and out off; no clock: lit while on
+BELLOWS x y way force reach [WIDTH w] [CLOCK on off [AT s]]   ; an unseen gust force tiles a second at its mouth (0.5 to 20), half at
+                               ; the end of its reach (1 to 24, short of stone), w tiles wide (1 to 8); no clock: blowing while on
+```
+Every one takes `OFF` and `TAG`; with a clock ON runs it and OFF stops it; without, ON or FLIP sets a spout, a leap or a jut off once.
+- **Harm**: the fireballs by TUNING's `fireball` (0.15 of health), the flame by `flame` (0.12 at each touch, the hurt's safe time between),
+  the spikes by `spikes`, thrown away from their points as the fixed spikes. Fireballs strike by the caster's pixels (a leap's and the
+  wheel's as the dead's shots do); a spout's is a shot, stopped by stone and the kit's bodies, burning cobweb as it goes. A flame burns
+  cobweb and sets silt gas alight along its length. None of them harms the dead.
+- **The bellows** pushes the caster sideways as a current does (`sd_move_x`), and up or down as a pull: upward, a force of about ten
+  holds the caster against its fall at the mouth, so the gust lifts to where its weakening balances it. It moves nothing else.
+- **Drawn** (drafts, on the sheet `media/sheets/side/dodge_draft.png`): the spout a round stone boss with a mouth, glowing before it
+  spits; the leap bubbling where it will come from; the wheel an iron hub with its fireballs; the jut the fixed spikes' tiles slid out of
+  slits in the stone; the flame an iron nozzle on a plate, sparks in its sputter, the flame thin at the nozzle and wider and redder out,
+  flickering, and lighting the passage; the bellows boards, pleated leather and a brass nozzle, its boards squeezing while it blows.
+- **The World Editor**: THINGS TO DODGE among the tools (a fire spout, an aimed spout, a leaping fireball, a fire wheel, spikes from the
+  floor, a roof and a wall, a flamethrower, a bellows), each with its pane; drawn with what it reaches (a spout's line of fire, an aimed
+  one's reach, the leap's height, the wheel's circle, the spikes' tiles and the box a step wakes them from, the flame's length and the
+  gust's box, each short of stone); the checks warn of a spout facing stone, of anything with no clock, step or trigger, and of spikes
+  laid in stone or with no stone behind them. Things to dodge may be a trigger's target.
+- **Built in**: `SIDE_TEXT[7]`, *Things to Dodge*, each in a bay (`?side=7` in the browser; `tools/mapedit/fixtures/side_dodge.txt`).
+
 ## 3. Steps
 
 | Step | What | State |
@@ -730,3 +774,18 @@ World Editor republished (version 16). Not played by hand; nothing under Wine.
 
 **Released (28 November 2026)** as 1.0.0b21.13, "Where Am I", at the owner's word: sessions 9 to 13, squashed onto 1.0.0b21.12 for main.
 WhereAmI is the first passage in the released levels, on level 2; the kit, slopes, spikes and small things are for drawn passages only.
+
+**Session 14 (29 November 2026): things to dodge (2m).** Built as 2m says. Tested, harness only:
+- A scripted person walking in from a doorway before each bay: struck by the spout along the floor (15 of 100), the fire wheel as it swept
+  by, the floor's spikes (thrown up), the low roof's spikes woken by the step, the pillar's spikes each time they came out, and the floor's
+  flame; held still against the walk by the west bellows while it blew, then let through; lifted five tiles by the floor's bellows and
+  onto the ledge. Standing still, the roof spout struck three times in five and the aimed spout twice in four.
+- The dream, not taught them, in *Things to Dodge* 300 s: hurt 86 times, 17 lives lost. It walks into all of it.
+- Nothing else moved: the crypt (seeds 1 and 4, 1,500 s) and passages 0, 1, 4 and 6, the small things' and the spikes' (240 s each), the
+  build before's lines, line for line; the built-in passages read back by `test.js`, eight now.
+- `make asan`: the dream 300 s in *Things to Dodge*, a scripted person walking and jumping through three of its bays: clean.
+- `node tools/mapedit/test.js`: the fixture read back letter for letter, every option of each written and read back, eleven refusals,
+  the five warnings. The editor in Playwright's Chromium: the nine tools, each piece chosen and its pane drawn, a bellows turned and given
+  a clock and the export carrying it, no page errors.
+Not played by hand; nothing under Wine. Open: the owner's word on the sheet and their play; the dream in them.
+

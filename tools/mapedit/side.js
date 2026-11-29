@@ -10,11 +10,12 @@ const CUTTABLE = new Set(['#', '%', 'S']);                   /* what a slope is 
 const TILE_NAMES = { '#': 'Stone', '%': 'Brick', ',': 'Back wall', '.': 'The dark', '=': 'Ledge', '^': 'Spikes', '~': 'Standing poison', S: 'Wet slate', W: 'Cobweb',
   v: 'Spikes down', '<': 'Spikes left', '>': 'Spikes right', '*': 'Spiked block' };   /* spikes every way, and the block (2l) */
 const KINDS = ['door', 'plat', 'fall', 'flow', 'mob', 'gold', 'key', 'life', 'switch', 'torch', 'gate', 'plate', 'zone', 'current', 'haz', 'ledge', 'power',
-               'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt', 'vermin', 'snow', 'tree'];
+               'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt', 'vermin', 'snow', 'tree',
+               'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'];
 const OPS = { door: 'DOOR', plat: 'PLAT', fall: 'FALL', flow: 'FLOW', mob: 'MOB', gold: 'GOLD', key: 'KEY', life: 'LIFE', switch: 'SWITCH', torch: 'TORCH',
               gate: 'GATE', plate: 'PLATE', zone: 'ZONE', current: 'CURRENT', haz: 'HAZ', ledge: 'LEDGE', power: 'POWER',
               chain: 'CHAIN', spring: 'SPRING', crack: 'CRACK', stone: 'STONE', bell: 'BELL', ghost: 'GHOST', press: 'PRESS', tomb: 'TOMB', belt: 'BELT',
-              vermin: 'VERMIN', snow: 'SNOW', tree: 'TREE' };
+              vermin: 'VERMIN', snow: 'SNOW', tree: 'TREE', spout: 'SPOUT', leap: 'LEAP', wheel: 'WHEEL', jut: 'JUT', flame: 'FLAME', bellows: 'BELLOWS' };
 /* small things that move (docs/PLAN-vermin.md): vermin, a rat or a spiderling, are not kinds; a coin crab's way is its cells (CPATH) */
 /* slopes (docs/PLAN-side.md, 2k): a stone tile cut to a wedge, l and r its height at each edge (0..16 within it; past it for two in one).
  * Each grade's pieces in the order a ramp is laid, rising rightward; rising leftward the same mirrored. CEIL hangs it from a roof */
@@ -25,7 +26,20 @@ const GRADES = { 'G2': { name: 'Two in one', segs: [[0, 32], [-16, 16]], says: '
 const gradeSegs = (g, left) => { const s = (GRADES[g] || GRADES.G45).segs.map(([l, r]) => left ? [r, l] : [l, r]); return left && s.length > 1 && g !== 'G2' ? s.reverse() : s; };   /* rising leftward: mirrored, laid left to right */
 const VERMIN = ['RAT', 'LING'], VERMIN_NAMES = { RAT: 'A rat', LING: 'A spiderling' }, CPC_MAX = 512, SPAN_OWN = 4;
 const NEED = { door: 4, plat: 8, fall: 3, flow: 7, mob: 4, gold: 4, key: 4, life: 3, switch: 4, torch: 3, gate: 5, plate: 3, zone: 5, current: 8, haz: 4, ledge: 4, power: 4,
-               chain: 4, spring: 3, crack: 5, stone: 6, bell: 3, ghost: 5, press: 5, tomb: 3, belt: 6, vermin: 4, snow: 6, tree: 4 };
+               chain: 4, spring: 3, crack: 5, stone: 6, bell: 3, ghost: 5, press: 5, tomb: 3, belt: 6, vermin: 4, snow: 6, tree: 4,
+               spout: 4, leap: 4, wheel: 5, jut: 5, flame: 5, bellows: 6 };
+/* things to dodge (the owner, 29 November; the game's side_dodge.c, docs/PLAN-side.md 2m). A way: E NE N NW W SW S SE; a flame's and a
+   jut's E N W S (a jut's the way its points go). The game's own numbers where the text leaves them out */
+const WAYS8 = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'], WAYS4 = ['E', 'N', 'W', 'S'];
+const WAY_NAMES = { E: 'east', NE: 'up and east', N: 'up', NW: 'up and west', W: 'west', SW: 'down and west', S: 'down', SE: 'down and east' };
+const DODGE = { spout: { speed: 7, warn: 0.5 }, leap: { warn: 0.6 }, jut: { out: 1, warn: 0.4 }, flame: { warn: 0.6 } };
+const DODGE_SAYS = {
+  spout: 'A stone mouth in the wall that spits a fireball its way, straight, every so many seconds (or each trigger\'s ON or FLIP, with no clock), after a glow. Aimed, it turns to the caster within its reach with nothing between, and spits only then: at where the caster was. TUNING: fireball.',
+  leap: 'A fireball that leaps straight up from this tile so many tiles and falls back, every so many seconds, after a bubbling. Set it in standing poison or a pit. TUNING: fireball.',
+  wheel: 'Fireballs on a bar turning about this tile, two a tile, once every so many seconds. ON turns it, OFF stops it (still burning), FLIP turns it about. TUNING: fireball.',
+  jut: 'Spikes hidden in a floor, a roof or a wall, that rattle and strike out: on a clock, when the caster comes within two tiles before their points (a step), or at a trigger\'s ON or FLIP. Lay them in open tiles beside the stone they come from. TUNING: spikes.',
+  flame: 'An iron nozzle whose flame runs its way so many tiles, short of stone: it sputters, then roars. On a clock, or lit while a trigger holds it on. It burns cobweb and sets silt gas alight. TUNING: flame.',
+  bellows: 'A bellows whose unseen gust pushes the caster, and nothing else, its way: so many tiles a second at its mouth, half at the end of its reach, short of stone. Up, ten or so hold the caster against its fall. On a clock, or blowing while on.' };
 /* Christmas (docs/PLAN-christmas.md): snow falling in a box, over the back wall (FALL) or through it onto a night sky (SKY), in any
    month; a tree on the back wall, only while Christmas is on */
 /* the builder's kit (the owner, 27 November; the game's side_kit.c): what each is, for the pane */
@@ -77,7 +91,7 @@ const FX_SAYS = { HZ_VOTIVE: 'a candle in an iron sconce on the wall: it tips to
   HZ_SNARE: 'a web across its painted cells, just to be made out: walked into, it holds the caster and tears, and the dead near come; spun again after STAYS seconds' };
 const MODES = ['ONCE', 'TOGGLE', 'HOLD', 'TIMED'];
 const SOURCES = ['plate', 'zone', 'switch', 'crack', 'bell'], TARGETS = ['gate', 'current', 'flow', 'plat', 'haz', 'ledge', 'fall',
-                 'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'belt'];
+                 'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'belt', 'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'];
 const TAG_RE = /^[A-Za-z0-9_-]{1,15}$/;
 const GOLD = ['IT_COINS', 'IT_CHALICE', 'IT_GEMS', 'IT_CROWN', 'IT_CHEST'];
 const RANKS = ['RK_I', 'RK_II', 'RK_III', 'RK_IV', 'RK_V', 'RK_GILDED'];
@@ -139,6 +153,15 @@ function line(t) {
     case 'ghost': p.push(t.w | 0, t.h | 0); if (+t.on > 0) p.push('CLOCK', sec(t.on), sec(t.off)); if (+t.on > 0 && +t.at) p.push('AT', sec(t.at)); break;
     case 'press': p.push(t.w | 0, t.h | 0); if (+t.clock > 0) p.push('CLOCK', sec(t.clock)); if (+t.clock > 0 && +t.at) p.push('AT', sec(t.at)); break;
     case 'belt': p.push(t.w | 0, t.dir < 0 ? -1 : 1, sec(t.speed)); break;
+    case 'spout': p.push(t.way || 'E'); if (+t.aim > 0) p.push('AIM', t.aim | 0); if (+t.clock > 0) { p.push('CLOCK', sec(t.clock)); if (+t.at) p.push('AT', sec(t.at)); }
+        if (t.speed != null && +t.speed !== DODGE.spout.speed) p.push('SPEED', sec(t.speed)); if (t.warn != null && +t.warn !== DODGE.spout.warn) p.push('WARN', sec(t.warn)); break;
+    case 'leap': p.push(t.rise | 0); if (+t.clock > 0) { p.push('CLOCK', sec(t.clock)); if (+t.at) p.push('AT', sec(t.at)); } if (t.warn != null && +t.warn !== DODGE.leap.warn) p.push('WARN', sec(t.warn)); break;
+    case 'wheel': p.push(t.len | 0, sec(t.secs)); if (t.ccw) p.push('CCW'); if (+t.at) p.push('AT', num(t.at)); break;
+    case 'jut': p.push(t.n | 0, t.way || 'N');
+        if (+t.inn > 0) { p.push('CLOCK', sec(t.out), sec(t.inn)); if (+t.at) p.push('AT', sec(t.at)); } else if (t.out != null && +t.out !== DODGE.jut.out) p.push('OUT', sec(t.out));
+        if (t.step != null) p.push('STEP', sec(t.step)); else if (t.warn != null && +t.warn !== DODGE.jut.warn) p.push('WARN', sec(t.warn)); break;
+    case 'flame': p.push(t.way || 'E', t.len | 0); if (+t.on > 0) { p.push('CLOCK', sec(t.on), sec(t.off)); if (+t.at) p.push('AT', sec(t.at)); } if (t.warn != null && +t.warn !== DODGE.flame.warn) p.push('WARN', sec(t.warn)); break;
+    case 'bellows': p.push(t.way || 'E', num(t.force), t.reach | 0); if ((t.width | 0) > 1) p.push('WIDTH', t.width | 0); if (+t.on > 0) { p.push('CLOCK', sec(t.on), sec(t.off)); if (+t.at) p.push('AT', sec(t.at)); } break;
     case 'zone': p.push(t.w | 0, t.h | 0); break;
     case 'current': p.push(t.w | 0, t.h | 0, t.dx | 0, t.dy | 0, sec(t.speed)); if (t.poison) p.push('POISON'); break;
     case 'haz':
@@ -154,7 +177,7 @@ function line(t) {
         break;
     default: break;
     }
-    if (t.stopped && ['plat', 'flow', 'current', 'haz', 'fall', 'ledge', 'chain', 'spring', 'ghost', 'press', 'belt', 'bell'].includes(t.k)) p.push('OFF');   /* (stopped: flow's own off is its dry seconds) */
+    if (t.stopped && ['plat', 'flow', 'current', 'haz', 'fall', 'ledge', 'chain', 'spring', 'ghost', 'press', 'belt', 'bell', 'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'].includes(t.k)) p.push('OFF');   /* (stopped: flow's own off is its dry seconds) */
     if (t.loose && ['gold', 'key', 'life'].includes(t.k)) p.push('LOOSE');
     if (t.tag) p.push('TAG', t.tag);
     let out = p.join(' ');
@@ -378,6 +401,44 @@ function parse(text, kindIds, tuneNames) {
         case 'tomb':
             if (t.x + 2 > m.w) return bad("a sarcophagus is two tiles wide: not on the map's last column");
             break;
+        case 'spout': case 'leap': case 'wheel': case 'jut': case 'flame': case 'bellows': {
+            let clocked = false;
+            if (k === 'spout' || k === 'flame' || k === 'bellows') t.way = w[3];
+            if (k === 'jut') { t.n = iv[3]; t.way = w[4]; }
+            if (t.way != null && !(k === 'jut' || k === 'flame' ? WAYS4 : WAYS8).includes(t.way)) return bad(`${op}'s way is ${k === 'jut' || k === 'flame' ? 'E, N, W or S' : 'E, NE, N, NW, W, SW, S or SE'}: ${t.way}`);
+            if (k === 'spout') Object.assign(t, { aim: 0, clock: 0, at: 0, speed: DODGE.spout.speed, warn: DODGE.spout.warn });
+            if (k === 'leap') { Object.assign(t, { rise: iv[3], clock: 0, at: 0, warn: DODGE.leap.warn }); if (!(t.rise >= 1 && t.rise <= 16)) return bad('a fireball leaps 1 to 16 tiles'); }
+            if (k === 'wheel') { Object.assign(t, { len: iv[3], secs: fv[4], ccw: false, at: 0 }); if (!(t.len >= 1 && t.len <= 8)) return bad("a fire wheel's bar is 1 to 8 tiles"); if (!(t.secs >= 0.5 && t.secs <= 60)) return bad('a fire wheel turns once in half a second to 60'); }
+            if (k === 'jut') { Object.assign(t, { out: DODGE.jut.out, inn: 0, at: 0, step: null, warn: DODGE.jut.warn }); if (!(t.n >= 1 && t.n <= 16)) return bad('spikes that jut are 1 to 16 tiles along');
+                if ((t.way === 'N' || t.way === 'S' ? t.x + t.n > m.w : t.y + t.n > m.h)) return bad('spikes that jut run off the map'); }
+            if (k === 'flame') { Object.assign(t, { len: iv[4], on: 0, off: 0, at: 0, warn: DODGE.flame.warn }); if (!(t.len >= 1 && t.len <= 16)) return bad('a flame runs 1 to 16 tiles'); }
+            if (k === 'bellows') { Object.assign(t, { force: fv[4], reach: iv[5], width: 1, on: 0, off: 0, at: 0 });
+                if (!(t.force >= 0.5 && t.force <= 20)) return bad('a bellows blows 0.5 to 20 tiles a second'); if (!(t.reach >= 1 && t.reach <= 24)) return bad('a bellows reaches 1 to 24 tiles'); }
+            for (let i = 0; i < rest.length; i++) {
+                const v1 = parseFloat(rest[i + 1]), v2 = parseFloat(rest[i + 2]);
+                if (rest[i] === 'CLOCK' && (k === 'spout' || k === 'leap')) { t.clock = v1 || 0; i++; clocked = true; }
+                else if (rest[i] === 'CLOCK' && k === 'jut') { t.out = v1 || 0; t.inn = v2 || 0; i += 2; clocked = true; }
+                else if (rest[i] === 'CLOCK' && (k === 'flame' || k === 'bellows')) { t.on = v1 || 0; t.off = v2 || 0; i += 2; clocked = true; }
+                else if (rest[i] === 'AT') { t.at = v1 || 0; i++; }
+                else if (rest[i] === 'AIM' && k === 'spout') { t.aim = parseInt(rest[++i], 10) || 0; }
+                else if (rest[i] === 'SPEED' && k === 'spout') { t.speed = v1; i++; }
+                else if (rest[i] === 'WARN' && k !== 'wheel' && k !== 'bellows') { t.warn = v1; i++; }
+                else if (rest[i] === 'OUT' && k === 'jut') { t.out = v1; i++; }
+                else if (rest[i] === 'STEP' && k === 'jut') { t.step = v1; i++; }
+                else if (rest[i] === 'WIDTH' && k === 'bellows') { t.width = parseInt(rest[++i], 10) || 0; }
+                else if (rest[i] === 'CCW' && k === 'wheel') t.ccw = true;
+                else if (rest[i] === 'TAG') i++;
+            }
+            if ((k === 'spout' || k === 'leap') && clocked && !(t.clock >= 0.4 && t.clock <= 120)) return bad(`${op}'s clock is 0.4 to 120 seconds`);
+            if (k === 'jut' && clocked && !(t.out >= 0.2 && t.inn >= 0.2 && t.out <= 120 && t.inn <= 120)) return bad("JUT's clock is 0.2 to 120 seconds each way");
+            if ((k === 'flame' || k === 'bellows') && clocked && !(t.on >= 0.2 && t.off >= 0.2 && t.on <= 120 && t.off <= 120)) return bad(`${op}'s clock is 0.2 to 120 seconds each way`);
+            if (k === 'jut' && !(t.out >= 0.1 && t.out <= 120)) return bad('spikes that jut stay out 0.1 to 120 seconds');
+            if (t.warn != null && !(t.warn >= 0 && t.warn <= 5)) return bad('a warning is 0 to 5 seconds');
+            if (t.step != null && !(t.step >= 0 && t.step <= 5)) return bad('a warning is 0 to 5 seconds');
+            if (k === 'spout' && (!(t.speed >= 1 && t.speed <= 30) || !(t.aim >= 0 && t.aim <= 30))) return bad("a spout's fireball flies 1 to 30 tiles a second, and aims 0 to 30 tiles");
+            if (k === 'bellows' && !(t.width >= 1 && t.width <= 8)) return bad("a bellows' gust is 1 to 8 tiles wide");
+            break;
+        }
         case 'belt':
             t.w = iv[3]; t.dir = iv[4]; t.speed = fv[5];
             if (!(t.w >= 1 && t.x + t.w <= m.w)) return bad('a belt runs off the map');
@@ -507,6 +568,18 @@ function check(m) {
         if (t.k === 'belt' && !(t.speed > 0 && t.speed <= 20)) err('A belt runs at 0 to 20 tiles a second.', t);
         if (t.k === 'spring' && !SOLID.has(at(m, t.x, t.y + 1)) && at(m, t.x, t.y + 1) !== '=') warn('A springboard with nothing under it: it sits in its tile\'s foot.', t);
         if (t.k === 'crack' && (m.trigs || []).some(g => g.src === t.tag) && !t.tag) warn('Cracked masonry with no name: no trigger can listen to it.', t);
+        /* things to dodge */
+        if (t.k === 'spout' && !(+t.clock > 0) && !bound) warn('A spout with no clock and no trigger: it never spits.', t);
+        if (t.k === 'spout' && !(+t.aim > 0)) { const d = WAYS8.indexOf(t.way), a = d * Math.PI / 4, fx = t.x * 16 + 8 + Math.cos(a) * 9, fy = t.y * 16 + 8 - Math.sin(a) * 9;
+            if (SOLID.has(at(m, Math.floor(fx / 16), Math.floor(fy / 16)))) warn('A spout facing into stone: its fireball is spent at once. Turn it to the open.', t); }
+        if (t.k === 'leap' && !(+t.clock > 0) && !bound) warn('A leaping fireball with no clock and no trigger: it never leaps.', t);
+        if (t.k === 'jut' && !(+t.inn > 0) && t.step == null && !bound) warn('Spikes that jut with no clock, no step and no trigger: they never come out.', t);
+        if (t.k === 'jut') { const off = { N: [0, 1], S: [0, -1], W: [1, 0], E: [-1, 0] }[t.way] || [0, 1];
+            for (let k2 = 0; k2 < (t.n | 0); k2++) { const x = t.x + (t.way === 'N' || t.way === 'S' ? k2 : 0), y = t.y + (t.way === 'N' || t.way === 'S' ? 0 : k2);
+                if (SOLID.has(at(m, x, y))) { err('Spikes that jut laid in stone: lay them in the open tiles beside the stone they come from.', t); break; }
+                if (!SOLID.has(at(m, x + off[0], y + off[1]))) { warn('Spikes that jut with no stone behind them to come from: they show from the open.', t); break; } } }
+        if (t.k === 'flame' && t.stopped && !bound) warn('A flame that is off, with no trigger to light it: it never burns.', t);
+        if (t.k === 'bellows' && t.stopped && !bound) warn('A bellows that is still, with no trigger: it never blows.', t);
     });
     (m.trigs || []).forEach((g, i) => {
         const s = tags[g.src];
@@ -556,6 +629,12 @@ function label(t, kinds) {
     case 'press': return `A press, ${t.w} wide, ${t.h} deep` + (+t.clock > 0 ? `, every ${t.clock} s` : '') + (t.tag ? ': ' + t.tag : '');
     case 'tomb': return 'A sarcophagus' + (t.tag ? ': ' + t.tag : '');
     case 'belt': return `A belt, ${t.w} long, ${t.dir < 0 ? 'west' : 'east'} at ${t.speed}` + (t.tag ? ': ' + t.tag : '');
+    case 'spout': return `A spout, ${+t.aim > 0 ? 'aimed' : WAY_NAMES[t.way] || t.way}` + (+t.clock > 0 ? `, every ${t.clock} s` : '') + (t.tag ? ': ' + t.tag : '');
+    case 'leap': return `A leaping fireball, ${t.rise} high` + (+t.clock > 0 ? `, every ${t.clock} s` : '') + (t.tag ? ': ' + t.tag : '');
+    case 'wheel': return `A fire wheel, ${t.len} long, a turn in ${t.secs} s` + (t.tag ? ': ' + t.tag : '');
+    case 'jut': return `Spikes that jut, ${t.n} ${WAY_NAMES[t.way] || t.way}` + (t.step != null ? ', at a step' : +t.inn > 0 ? `, ${t.out} s / ${t.inn} s` : '') + (t.tag ? ': ' + t.tag : '');
+    case 'flame': return `A flame, ${t.len} ${WAY_NAMES[t.way] || t.way}` + (+t.on > 0 ? `, ${t.on} s / ${t.off} s` : '') + (t.tag ? ': ' + t.tag : '');
+    case 'bellows': return `A bellows, ${WAY_NAMES[t.way] || t.way} at ${t.force}` + (t.tag ? ': ' + t.tag : '');
     default: return t.k;
     }
 }
@@ -699,7 +778,7 @@ function fxSim(m, t, seed) {
     return S;
 }
 
-const API = { CUTTABLE, GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
+const API = { WAYS8, WAYS4, WAY_NAMES, DODGE, DODGE_SAYS, CUTTABLE, GRADES, gradeSegs, VERMIN, VERMIN_NAMES, CPC_MAX, SPAN_OWN, KIT_SAYS, POWERS, POWER_NAMES, POWER_SECS, LIM, TILES, TILE_NAMES, SOLID, KINDS, GOLD, RANKS, KEYS, FALL_DELAY, FALL_BACK, HAZ_FAMILY, HAZ_NAMES, FAMILY_SAYS, MODES, SOURCES, TARGETS, TAG_RE,
               blank, add, newTag, at, resize, exportText, exportC, parse, check, label, FX_KINDS, FX_CELLS, FX_EMITS, FX_DEF, FX_SAYS, censerGeom, censerAt, censerCheck, fxSim };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.SideCore = API;
 })(typeof window !== 'undefined' ? window : globalThis);

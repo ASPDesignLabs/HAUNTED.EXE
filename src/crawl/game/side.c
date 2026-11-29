@@ -202,6 +202,7 @@ static void sd_kit_block_x(float dx); static void sd_kit_block_y(float prev, flo
 static int sd_kit_climb(float dt); static float sd_kit_belt_under(float x, float y); static int sd_kit_slate_under(void); static int sd_kit_web(float x, float y, float h);
 static int sd_kit_web_at(float x, float y); static void sd_kit_burn(float x, float y); static void sd_kit_struck(int tx, int ty); static void sd_kit_burst(float x, float y);
 static int sd_kit_bell_hit(float x, float y); static void sd_kit_beam(float x0, float y, float x1); static int sd_kit_use(void); static int sd_kit_pressed(int i, int *is_kit);
+static void sd_dodge_build(void); static void sd_dodge(float dt); static int sd_dodge_act(int target, int verb, int back);   /* side_dodge.c */
 static void sd_verm_build(void); static void sd_verm(float dt); static void sd_verm_burst(float bx, float by); static void sd_verm_beam(float x0, float y0, float x1);
 static int sd_solid(int tx, int ty) {
     return sd_solid_ch(sd_tile(tx, ty)) || sd_fall_at(tx, ty) >= 0 || sd_gate_at(tx, ty) || (tx >= 0 && ty >= 0 && tx < SD.L->w && ty < SD.L->h && KSOL[ty][tx]);
@@ -1114,6 +1115,7 @@ static void sd_update(float dt) {
         sd_trigs(st);
         sd_place_harm(st);
         sd_traps(st);
+        sd_dodge(st);                                              /* things to dodge (side_dodge.c) */
         sd_mobs(st);
         sd_verm(st);                                               /* rats and spiderlings (side_vermin.c) */
         sd_foe_watch(st);                                          /* the panels' creature (2j) */

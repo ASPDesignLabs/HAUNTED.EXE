@@ -96,6 +96,7 @@ static void sd_act(int target, int verb, int arg, int back) {
     }
     if (target < 0 || target >= SD.L->nth) return;
     if (sd_kit_act(target, verb, back)) return;                    /* the kit's own ways with ON, OFF and FLIP (side_kit.c) */
+    if (sd_dodge_act(target, verb, back)) return;                  /* and the things to dodge (side_dodge.c) */
     int was = SD.st[target], now = verb == TRV_ON ? !back : verb == TRV_OFF ? back : !was;
     SD.st[target] = (uint8_t)now;
     if (was != now) {
@@ -333,4 +334,5 @@ static void sd_works_build(void) {
         if (L->th[i].kind == SDT_LEDGE) for (int k = 0; k < L->th[i].w; k++) if (L->th[i].x + k < SD_W && L->th[i].y < SD_H) SDLG[L->th[i].y][L->th[i].x + k] = (uint8_t)(i + 1);
     sd_fx_build();
     sd_kit_build();
+    sd_dodge_build();
 }

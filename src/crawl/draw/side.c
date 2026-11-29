@@ -196,6 +196,158 @@ static void sd_draw_kit(Frame *f, int camx, int camy) {
     }
 }
 
+/* ---- things to dodge (side_dodge.c), drafts for the owner's sheet: each drawn from its own few lines, turned to its way ---- */
+static void dg_tile_shift(Frame *f, const uint8_t *t, int sx, int sy, int ox, int oy, int light) {   /* a tile slid by (ox, oy), kept in its own square */
+    for (int y = 0; y < STS; y++) for (int x = 0; x < STS; x++) {
+        int dx = x + ox, dy = y + oy;
+        if (dx < 0 || dy < 0 || dx >= STS || dy >= STS) continue;
+        uint8_t c = t[y * STS + x];
+        if (c != C_CLEAR) sd_px(f, sx + dx, sy + dy, c, light);
+    }
+}
+static uint8_t dg_spout_px(float dx, float dy, float ux, float uy, float glow) {   /* a round stone boss in the wall, a mouth on its way */
+    float r = sqrtf(dx * dx + dy * dy);
+    if (r > 7.2f) return C_CLEAR;
+    float mx = dx - ux * 3.6f, my = dy - uy * 3.6f;
+    if (mx * mx + my * my <= 5.0f) return glow > 0.0f ? (uint8_t)(R_FLAME + clampi((int)(4.0f + glow * 11.0f) - (int)(sqrtf(mx * mx + my * my) * 2.0f), 0, 15)) : (uint8_t)(R_STONE + 1);
+    if (mx * mx + my * my <= 8.0f) return (uint8_t)(R_STONE + 4);   /* the mouth's lip */
+    if (r > 6.0f) return (uint8_t)(R_STONE + 5);                   /* its rim */
+    return (uint8_t)(R_STONE + clampi(9 + (int)((-dx - dy) / 4.0f), 6, 12));
+}
+static uint8_t dg_nozzle_px(float u, float v, float glow) {        /* an iron nozzle on a plate, its mouth at the tile's edge */
+    float a = fabsf(v);
+    if (u >= 5.5f && u <= 7.5f && a <= 3.2f) return glow > 0.0f && a <= 1.6f ? (uint8_t)(R_FLAME + clampi((int)(6.0f + glow * 9.0f), 0, 15)) : (uint8_t)(R_IRON + 5);
+    if (u >= -4.0f && u < 5.5f && a <= 2.2f) return (uint8_t)(R_IRON + (v < -1.0f ? 12 : v > 1.0f ? 6 : 9));
+    if (u >= -7.5f && u < -4.0f && a <= 6.5f) return (uint8_t)(R_IRON + (a > 5.5f ? 4 : (((int)(v + 8.0f)) % 4 == 0 ? 5 : 7)));
+    return C_CLEAR;
+}
+static uint8_t dg_bellows_px(float u, float v, float sq) {         /* a bellows: boards, a leather bag between, a brass nozzle on its way */
+    float a = fabsf(v);
+    if (u >= 3.5f && u <= 7.8f && a <= 1.4f) return (uint8_t)(R_GOLD + (u > 6.8f ? 4 : v < 0.0f ? 11 : 7));
+    if (u < -7.8f || u >= 3.5f) return C_CLEAR;
+    float w = 1.6f + (3.5f - u) * 0.62f * (1.0f - 0.38f * sq);     /* the boards' spread, squeezed as it blows */
+    if (u < -5.8f) return a >= w - 1.4f && a <= w + 0.8f ? (uint8_t)(R_WOOD + 10) : C_CLEAR;   /* the handles */
+    if (a > w) return C_CLEAR;
+    if (a > w - 1.4f) return (uint8_t)(R_WOOD + (v < 0.0f ? 13 : 10));
+    return (uint8_t)(R_SKIN + (((int)floorf(u + 8.0f)) % 3 == 0 ? 4 : 8));   /* the leather, pleated */
+}
+static void dg_ball(Frame *f, float x, float y, float vx, float vy) {   /* a fireball with its tail, as the dead's */
+    float n = hypotf(vx, vy), tx = n > 1.0f ? vx / n : 0.0f, ty = n > 1.0f ? vy / n : 0.0f;
+    for (int k = 3; k >= 1; k--) sd_blob(f, x - tx * 2.4f * (float)k, y - ty * 2.4f * (float)k, DG_BALL_R * (1.0f - 0.25f * (float)k), R_FLAME, 12 - k * 2);
+    sd_blob(f, x, y, DG_BALL_R, R_FLAME, 15);
+}
+static void sd_draw_dodge(Frame *f, int camx, int camy) {
+    const SdLevel *L = SD.L;
+    for (int i = 0; i < L->nth; i++) {
+        const SdThing *t = &L->th[i];
+        int sx = t->x * SD_TILE - camx, sy = t->y * SD_TILE - camy;
+        float cx = dg_cx(t), cy = dg_cy(t);
+        switch (t->kind) {
+        case SDT_SPOUT: {
+            float ux = cosf(DGA[i]), uy = -sinf(DGA[i]), glow = DGP[i] == 1 ? clampf(DGT[i] / fmaxf(t->f[3], 0.05f), 0.0f, 1.0f) : 0.0f;
+            int light = sd_lit(cx, cy, 18, 1.0f);
+            for (int y = 0; y < STS; y++) for (int x = 0; x < STS; x++) sd_px(f, sx + x, sy + y, dg_spout_px((float)x - 7.5f, (float)y - 7.5f, ux, uy, glow), light);
+            break;
+        }
+        case SDT_LEAP:
+            if (DGP[i] == 1)                                       /* bubbling where it will come from */
+                for (int k = 0; k < 5; k++) {
+                    uint32_t r = sd_hash(i, k, 3);
+                    float up = fmodf(DGT[i] * 2.5f + (float)(r % 100) / 100.0f, 1.0f);
+                    sd_px(f, sx + 3 + (int)(r % 10), sy + 10 - (int)(up * 7.0f), (uint8_t)(R_FLAME + 8 + (int)((r >> 8) % 6)), 24);
+                }
+            else if (DGP[i] == 2 && DGY[i] > 0.0f) dg_ball(f, cx, cy - DGY[i], 0.0f, -DGV[i]);
+            break;
+        case SDT_WHEEL: {
+            for (int k = 0; k < t->a * 2; k++) {
+                float x, y; dg_wheel_ball(t, i, k, &x, &y);
+                float r = 8.0f * (float)(k + 1), w = (float)DGW[i] * (SD.st[i] ? 1.0f : 0.0f);
+                dg_ball(f, x, y, sinf(DGA[i]) * r * w * -1.0f, cosf(DGA[i]) * r * w * -1.0f);
+            }
+            int light = sd_lit(cx, cy, 18, 1.0f);                  /* the hub, iron, over the bar's root */
+            for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+                int d2 = x * x + y * y;
+                if (d2 <= 10) sd_px(f, (int)cx - camx + x, (int)cy - camy + y, (uint8_t)(R_IRON + (d2 <= 2 ? 12 : d2 <= 5 ? 9 : 5) - (x + y > 2 ? 2 : 0)), light);
+            }
+            break;
+        }
+        case SDT_JUT: {
+            static const int TILE4[4] = { ST_SPIKES, ST_SPIKES_DN, ST_SPIKES_L, ST_SPIKES_R };
+            int hide = (int)lroundf((1.0f - fminf(DGE[i], 1.0f)) * 11.0f);
+            int ox = t->a == 2 ? hide : t->a == 3 ? -hide : 0, oy = t->a == 0 ? hide : t->a == 1 ? -hide : 0;
+            for (int k = 0; k < t->w * t->h; k++) {
+                int tx = sx + (t->a < 2 ? k * SD_TILE : 0), ty = sy + (t->a < 2 ? 0 : k * SD_TILE);
+                int light = sd_lit((float)(tx + camx + 8), (float)(ty + camy + 8), 18, 1.0f);
+                if (DGE[i] > 0.02f) dg_tile_shift(f, side_tile[TILE4[t->a]], tx, ty, ox, oy, light);
+                for (int s2 = 0; s2 < 3; s2++) {                    /* the slits they come from, in the stone's face */
+                    int p = 3 + s2 * 5;
+                    for (int q = 0; q < 2; q++) {
+                        int px = t->a == 0 || t->a == 1 ? tx + p + q : t->a == 2 ? tx + 15 : tx;
+                        int py = t->a == 0 ? ty + 15 : t->a == 1 ? ty : ty + p + q;
+                        sd_px(f, px, py, (uint8_t)(R_STONE + 1), light);
+                    }
+                }
+            }
+            break;
+        }
+        case SDT_FLAME: {
+            static const int AX[4] = { 1, 0, -1, 0 }, AY[4] = { 0, -1, 0, 1 };
+            float ux = (float)AX[t->a], uy = (float)AY[t->a];
+            float glow = DGP[i] == 1 ? clampf(DGT[i] / fmaxf(t->f[3], 0.05f), 0.0f, 1.0f) * (0.6f + 0.4f * sinf(SD.t * 40.0f)) : DGP[i] == 2 ? 1.0f : 0.0f;
+            int light = sd_lit(cx, cy, 18, 1.0f);
+            for (int y = 0; y < STS; y++) for (int x = 0; x < STS; x++) {
+                float dx = (float)x - 7.5f, dy = (float)y - 7.5f;
+                sd_px(f, sx + x, sy + y, dg_nozzle_px(dx * ux + dy * uy, -dx * uy + dy * ux, glow), light);
+            }
+            float len = DGE[i], bx = cx + ux * 8.0f, by = cy + uy * 8.0f;
+            if (DGP[i] == 1)                                       /* sputtering: a few sparks at the mouth */
+                for (int k = 0; k < 4; k++) {
+                    uint32_t r = sd_hash(i, k, (int)(SD.t * 20.0f));
+                    float d = (float)(r % 7), sp = (float)((int)((r >> 4) % 7) - 3);
+                    sd_px(f, (int)(bx + ux * d - uy * sp) - camx, (int)(by + uy * d + ux * sp) - camy, (uint8_t)(R_FLAME + 10 + (int)((r >> 8) % 6)), 24);
+                }
+            for (float d = 0.0f; d < len; d += 1.0f) {             /* the flame: thin at the nozzle, wider and redder out, flickering */
+                float k = d / fmaxf(len, 1.0f), hw = 1.5f + 4.0f * fminf(1.0f, d / 40.0f) * (1.0f - fmaxf(0.0f, (d - len + 8.0f) / 8.0f) * 0.7f);
+                int hwi = (int)ceilf(hw);
+                for (int v = -hwi; v <= hwi; v++) {
+                    uint32_t r = sd_hash((int)d, v, (int)(SD.t * 24.0f) + i);
+                    float edge = fabsf((float)v) / hw + (float)(r % 100) / 300.0f;
+                    if (edge > 1.0f) continue;
+                    int c = 15 - (int)(edge * 7.0f) - (int)(k * 4.0f) - (int)((r >> 8) % 2);
+                    sd_px(f, (int)(bx + ux * d - uy * (float)v) - camx, (int)(by + uy * d + ux * (float)v) - camy, (uint8_t)(R_FLAME + clampi(c, 3, 15)), 24);
+                }
+            }
+            break;
+        }
+        case SDT_BELLOWS: {
+            float ux, uy; dg_way(t->a, &ux, &uy);
+            float sq = DGE[i] * (0.5f + 0.5f * sinf(SD.t * 14.0f));
+            int light = sd_lit(cx, cy, 21, 1.0f);
+            for (int y = 0; y < STS; y++) for (int x = 0; x < STS; x++) {
+                float dx = (float)x - 7.5f, dy = (float)y - 7.5f;
+                sd_px(f, sx + x, sy + y, dg_bellows_px(dx * ux + dy * uy, -dx * uy + dy * ux, sq), light);
+            }
+            break;
+        }
+        default: break;
+        }
+    }
+}
+static void sd_dodge_lights(void) {
+    const SdLevel *L = SD.L;
+    for (int i = 0; i < L->nth; i++) {
+        const SdThing *t = &L->th[i];
+        float cx = dg_cx(t), cy = dg_cy(t);
+        if (t->kind == SDT_LEAP && DGP[i] == 2) sd_light(cx, cy - DGY[i], 48.0f, 6.0f);
+        else if (t->kind == SDT_WHEEL) sd_light(cx, cy, 16.0f * (float)t->a + 24.0f, 6.0f);
+        else if (t->kind == SDT_SPOUT && DGP[i] == 1) sd_light(cx, cy, 36.0f, 4.0f * DGT[i] / fmaxf(t->f[3], 0.05f));
+        else if (t->kind == SDT_FLAME && DGE[i] > 1.0f) {
+            static const int AX[4] = { 1, 0, -1, 0 }, AY[4] = { 0, -1, 0, 1 };
+            for (float d = 8.0f; d < DGE[i] + 8.0f; d += 32.0f) sd_light(cx + (float)AX[t->a] * d, cy + (float)AY[t->a] * d, 52.0f, 7.0f);
+        }
+    }
+}
+
 /* ---- the works (side_works.c) ---- */
 static int sd_el_ramp(int el) { return el == EL_FIRE ? R_FLAME : el == EL_FROST ? R_GHOST : el == EL_LIGHT ? R_GLOW : el == EL_POISON ? R_MOSS : el == EL_SPIRIT ? R_PURPLE : R_BONE; }
 static void sd_draw_fx(Frame *f, int camx, int camy);
@@ -692,6 +844,7 @@ static void sd_render(Frame *f) {
         else if (t->kind == SDT_LIFE && !SD.taken[i]) sd_light(x, y, 30.0f, 4.0f);
         else if (t->kind == SDT_TREE && crawl_xmas) sd_light(x, y - 12.0f, 84.0f, 7.0f * flick);   /* Christmas: a tree's candles */
     }
+    sd_dodge_lights();                                             /* things to dodge: their fire */
     sd_light(SD.x, SD.y - 14.0f, 64.0f, 4.0f);
     for (int i = 0; i < SD_SHOTS; i++)                             /* spells, and the dead's fire, light their way */
         if (SD.shot[i].alive && (!SD.shot[i].foe || SD.shot[i].el == EL_FIRE)) sd_light(SD.shot[i].x, SD.shot[i].y, 48.0f, 6.0f);
@@ -815,6 +968,7 @@ static void sd_render(Frame *f) {
     }
     sd_draw_works(f, camx, camy);                                  /* water running, gates, plates, the traps */
     sd_draw_kit(f, camx, camy);                                    /* the builder's kit (side_kit.c) */
+    sd_draw_dodge(f, camx, camy);                                  /* things to dodge (side_dodge.c) */
     /* the falling blocks, shaking and falling */
     for (int i = 0; i < L->nth; i++) {
         const SdThing *t = &L->th[i];

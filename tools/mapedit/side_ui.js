@@ -80,6 +80,15 @@ ICON.hopper = icon(g => { g.fillStyle = '#e6dcc4'; g.beginPath(); g.arc(8, 7, 5,
 ICON.leech = icon(g => { g.fillStyle = '#4a7a2e'; g.fillRect(0, 11, 16, 5); g.fillStyle = '#9fd06a'; g.fillRect(0, 11, 16, 1); g.fillStyle = '#6a8a3a'; g.beginPath(); g.ellipse(8, 7, 3, 5, 0.3, 0, 7); g.fill(); g.fillStyle = '#d2473b'; g.fillRect(8, 3, 2, 1); });
 ICON.crab = icon(g => { g.fillStyle = '#e9c24c'; g.beginPath(); g.arc(8, 9, 5, 0, 7); g.fill(); g.fillStyle = '#fff1a6'; g.fillRect(6, 6, 2, 2); g.strokeStyle = '#b07a2a'; g.beginPath(); [[4, 12, 1, 15], [5, 13, 3, 16], [12, 12, 15, 15], [11, 13, 13, 16]].forEach(([a, b, c, d]) => { g.moveTo(a, b); g.lineTo(c, d); }); g.stroke(); g.fillStyle = '#17141b'; g.fillRect(6, 4, 1, 1); g.fillRect(9, 4, 1, 1); });
 const MOB_ICON = { MOB_HOPPER: 'hopper', MOB_LEECH: 'leech', MOB_CRAB: 'crab' };
+/* things to dodge (29 November; the game's side_dodge.c), after its draft drawing */
+ICON.spout = icon(g => { g.fillStyle = '#736c7c'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill(); g.fillStyle = '#9a9ea8'; g.beginPath(); g.arc(7, 7, 5, Math.PI, 1.5 * Math.PI); g.lineTo(7, 7); g.fill(); g.fillStyle = '#17141b'; g.beginPath(); g.arc(11, 8, 2.5, 0, 7); g.fill(); g.fillStyle = '#f39a2a'; g.fillRect(10, 7, 2, 2); });
+ICON.spoutaim = icon(g => { g.drawImage(ICON.spout, 0, 0); g.strokeStyle = '#d2473b'; g.lineWidth = 1; g.beginPath(); g.arc(8, 8, 7.5, 0, 7); g.stroke(); g.fillStyle = '#d2473b'; g.fillRect(7, 0, 2, 3); g.fillRect(7, 13, 2, 3); g.fillRect(0, 7, 3, 2); });
+ICON.leap = icon(g => { g.fillStyle = '#4a7a2e'; g.fillRect(0, 12, 16, 4); g.fillStyle = '#9fd06a'; g.fillRect(0, 12, 16, 1); g.fillStyle = '#f39a2a'; g.beginPath(); g.arc(8, 5, 3.5, 0, 7); g.fill(); g.fillStyle = '#ffd34d'; g.fillRect(7, 3, 2, 3); g.fillStyle = 'rgba(243,154,42,0.6)'; g.fillRect(7, 9, 2, 3); });
+ICON.wheel = icon(g => { g.fillStyle = '#f39a2a'; [[8, 8], [11, 5], [14, 2], [5, 11], [2, 14]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); }); g.fillStyle = '#5a5e66'; g.beginPath(); g.arc(8, 8, 2.5, 0, 7); g.fill(); g.fillStyle = '#b8bcc4'; g.fillRect(7, 7, 1, 1); });
+ICON.jut = icon(g => { g.fillStyle = '#645e6d'; g.fillRect(0, 13, 16, 3); g.fillStyle = '#17141b'; [2, 7, 12].forEach(x => g.fillRect(x, 13, 2, 1)); g.fillStyle = '#b8bcc4'; [3, 8, 13].forEach(x => { g.beginPath(); g.moveTo(x - 2, 13); g.lineTo(x, 4); g.lineTo(x + 2, 13); g.fill(); }); g.fillStyle = '#d2473b'; g.fillRect(8, 4, 1, 1); });
+ICON.flame = icon(g => { g.fillStyle = '#4a4e56'; g.fillRect(0, 3, 3, 10); g.fillStyle = '#7a7f88'; g.fillRect(3, 6, 4, 4); g.fillStyle = '#f39a2a'; g.beginPath(); g.moveTo(7, 6); g.lineTo(16, 4); g.lineTo(16, 12); g.lineTo(7, 10); g.fill(); g.fillStyle = '#ffd34d'; g.fillRect(7, 7, 6, 2); });
+ICON.bellows = icon(g => { g.fillStyle = '#8a5530'; g.beginPath(); g.moveTo(1, 2); g.lineTo(11, 7); g.lineTo(11, 9); g.lineTo(1, 14); g.fill(); g.fillStyle = '#c4906a'; g.beginPath(); g.moveTo(3, 4); g.lineTo(10, 8); g.lineTo(3, 12); g.fill(); g.fillStyle = '#7a4a2a'; [4, 6, 8].forEach(x => g.fillRect(x, 5 + (x - 4) / 2, 1, 6 - (x - 4))); g.fillStyle = '#e9c24c'; g.fillRect(11, 7, 5, 2); });
+const DODGE = ['spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'];
 const GOLD_NAMES = { IT_COINS: 'Coins', IT_CHALICE: 'Chalice', IT_GEMS: 'Gems', IT_CROWN: 'Crown', IT_CHEST: 'Chest' };
 ICON.gate = icon(g => { g.fillStyle = '#6a6e76'; g.fillRect(0, 1, 16, 2); for (let x = 1; x < 16; x += 4) { g.fillStyle = '#b8bcc4'; g.fillRect(x, 1, 1, 14); g.fillStyle = '#5a5e66'; g.fillRect(x + 1, 1, 1, 14); } g.fillStyle = '#8a8f99'; g.fillRect(0, 8, 16, 1); });
 ICON.plate = icon(g => { g.fillStyle = '#736c7c'; g.fillRect(2, 11, 12, 3); g.fillStyle = '#a49cb0'; g.fillRect(2, 11, 12, 1); g.fillStyle = '#e9c24c'; g.fillRect(6, 9, 4, 1); });
@@ -102,6 +111,11 @@ const PROTO = {
   belt: { k: 'belt', w: 5, dir: 1, speed: 2 },
   rat: { k: 'vermin', what: 'RAT' }, ling: { k: 'vermin', what: 'LING' }, hopper: { k: 'mob', kind: 'MOB_HOPPER', rank: -1, span: 0 },
   leech: { k: 'mob', kind: 'MOB_LEECH', rank: -1 }, crab: { k: 'mob', kind: 'MOB_CRAB', rank: -1, gold: 'IT_COINS', cells: [] },
+  spout: { k: 'spout', way: 'E', aim: 0, clock: 2, at: 0, speed: 7, warn: 0.5 }, spoutaim: { k: 'spout', way: 'S', aim: 8, clock: 2, at: 0, speed: 7, warn: 0.5 },
+  leap: { k: 'leap', rise: 4, clock: 2.5, at: 0, warn: 0.6 }, wheel: { k: 'wheel', len: 3, secs: 4, ccw: false, at: 0 },
+  jutN: { k: 'jut', n: 3, way: 'N', out: 1, inn: 1.5, at: 0, step: null, warn: 0.4 }, jutS: { k: 'jut', n: 2, way: 'S', out: 1, inn: 0, at: 0, step: 0.35, warn: 0.4 },
+  jutE: { k: 'jut', n: 3, way: 'E', out: 1, inn: 1, at: 0, step: null, warn: 0.4 },
+  flame: { k: 'flame', way: 'E', len: 4, on: 1.5, off: 2, at: 0, warn: 0.6 }, bellows: { k: 'bellows', way: 'E', force: 6, reach: 6, width: 1, on: 0, off: 0, at: 0 },
 };
 const KIT = ['chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt'];
 
@@ -141,6 +155,7 @@ function build() {
       <details open><summary>SMALL THINGS THAT MOVE</summary><div class="tools" id="sdSmall" style="margin-top:6px"></div></details>
       <details open><summary>GATES, PLATES, WATER</summary><div class="tools" id="sdWorks" style="margin-top:6px"></div></details>
       <details open><summary>THE BUILDER'S KIT</summary><div class="tools" id="sdKit" style="margin-top:6px"></div></details>
+      <details open><summary>THINGS TO DODGE</summary><div class="tools" id="sdDodge" style="margin-top:6px"></div></details>
       <details><summary>THE CRYPT'S TRAPS</summary><div id="sdTraps" style="margin-top:6px;display:flex;flex-direction:column;gap:8px"></div></details>
     </aside>
     <section class="mapwrap slab" aria-label="Side passage">
@@ -223,6 +238,15 @@ function build() {
   tb('sdKit', 'Press', ICON.press, { kind: 'thing', p: 'press' }, SC.KIT_SAYS.press + ' Click the top left tile of its slot.');
   tb('sdKit', 'Sarcophagus', ICON.tomb, { kind: 'thing', p: 'tomb' }, SC.KIT_SAYS.tomb + ' Click the left of the two tiles it stands in.');
   tb('sdKit', 'Bone-mill belt', ICON.belt, { kind: 'thing', p: 'belt' }, SC.KIT_SAYS.belt + ' Click its left end, in the floor row.');
+  tb('sdDodge', 'Fire spout', ICON.spout, { kind: 'thing', p: 'spout' }, SC.DODGE_SAYS.spout + ' Click the tile in the wall it spits from; its way is in CHOSEN.');
+  tb('sdDodge', 'Aimed spout', ICON.spoutaim, { kind: 'thing', p: 'spoutaim' }, SC.DODGE_SAYS.spout + ' This one turns to the caster.');
+  tb('sdDodge', 'Leaping fireball', ICON.leap, { kind: 'thing', p: 'leap' }, SC.DODGE_SAYS.leap);
+  tb('sdDodge', 'Fire wheel', ICON.wheel, { kind: 'thing', p: 'wheel' }, SC.DODGE_SAYS.wheel + ' Click its hub.');
+  tb('sdDodge', 'Spikes from the floor', ICON.jut, { kind: 'thing', p: 'jutN' }, SC.DODGE_SAYS.jut + ' Click the leftmost open tile over the floor.');
+  tb('sdDodge', 'Spikes from a roof', ICON.jut, { kind: 'thing', p: 'jutS' }, SC.DODGE_SAYS.jut + ' Click the leftmost open tile under the roof.');
+  tb('sdDodge', 'Spikes from a wall', ICON.jut, { kind: 'thing', p: 'jutE' }, SC.DODGE_SAYS.jut + ' Click the top open tile beside the wall; turn them in CHOSEN.');
+  tb('sdDodge', 'Flamethrower', ICON.flame, { kind: 'thing', p: 'flame' }, SC.DODGE_SAYS.flame + ' Click its nozzle\'s tile.');
+  tb('sdDodge', 'Bellows', ICON.bellows, { kind: 'thing', p: 'bellows' }, SC.DODGE_SAYS.bellows + ' Click its tile; its way, strength and reach are in CHOSEN.');
   const runs = (E.DATA.hazards && E.DATA.hazards.fixed) || [], RUNS = ['THE CRYPTS', 'THE CATACOMBS', 'THE HOLLOWS', 'THE DEEP'];
   runs.forEach((fixed, r) => {
     const kinds = [...fixed, ...(E.DATA.hazards.arise[r] || []), E.DATA.hazards.sapper[r]].filter(k => k && SC.HAZ_FAMILY[k]);
@@ -253,6 +277,7 @@ function bounds(t) {                              /* the tiles a thing covers: x
   case 'flow': case 'gate': case 'zone': case 'current': case 'crack': case 'stone': case 'ghost': case 'press': case 'snow': return [t.x, t.y, t.w, t.h];
   case 'chain': return [t.x, t.y, 1, t.h];
   case 'tomb': return [t.x, t.y, 2, 1];
+  case 'jut': return t.way === 'N' || t.way === 'S' ? [t.x, t.y, t.n, 1] : [t.x, t.y, 1, t.n];
   default: return [t.x, t.y, 1, 1];
   }
 }
@@ -342,6 +367,7 @@ function draw() {
       return;
     }
     if (KIT.includes(t.k)) { drawKit(t, z); return; }
+    if (DODGE.includes(t.k)) { drawDodge(t, z); return; }
     if (t.k === 'power') { g.drawImage(ICON['power_' + t.kind] || ICON.power_RAPID, bx * z, by * z, z, z); if (z >= 16) { g.fillStyle = '#d8d0bd'; g.font = Math.max(9, z * 0.4) + 'px VT323, monospace'; g.fillText(t.secs + 's', bx * z + 1, by * z + z - 1); } return; }
     if (t.k === 'fall' && t.stopped) g.globalAlpha = 0.35;
     if (t.k === 'mob' && t.kind === 'MOB_CRAB' && (t.cells || []).length) {   /* a coin crab's way: a gold thread, its tiles numbered */
@@ -398,6 +424,62 @@ function drawKit(t, z) {                           /* the builder's kit, as it s
   }
   }
   if (t.tag && z >= 16 && ['crack', 'bell', 'stone', 'ghost', 'press', 'belt', 'chain', 'spring'].includes(t.k)) { g.fillStyle = '#e9c24c'; g.font = Math.max(9, z * 0.4) + 'px VT323, monospace'; g.fillText(t.tag, x + 2, y + bounds(t)[3] * z + z * 0.45); }
+}
+
+const WAYV = { E: [1, 0], NE: [0.7071, -0.7071], N: [0, -1], NW: [-0.7071, -0.7071], W: [-1, 0], SW: [-0.7071, 0.7071], S: [0, 1], SE: [0.7071, 0.7071] };
+function wayReach(t, far) {                        /* tiles along its way from its tile's edge before stone, as the game measures */
+  const [ux, uy] = WAYV[t.way] || [1, 0], cx = t.x * 16 + 8 + ux * 8, cy = t.y * 16 + 8 + uy * 8;
+  for (let d = 2; d <= far * 16; d += 2) if (SC.SOLID.has(SC.at(T.map, Math.floor((cx + ux * d) / 16), Math.floor((cy + uy * d) / 16)))) return (d - 2) / 16;
+  return far;
+}
+function drawDodge(t, z) {                         /* things to dodge, as they stand at the start, with what they will reach */
+  const x = t.x * z, y = t.y * z, cx = x + z / 2, cy = y + z / 2, a = t.stopped ? 0.45 : 1, [ux, uy] = WAYV[t.way] || [1, 0];
+  const lbl = (s, dx, dy, col) => { if (z < 16) return; g.fillStyle = col || '#e9c24c'; g.font = Math.max(9, z * 0.4) + 'px VT323, monospace'; g.fillText(s, x + (dx == null ? 2 : dx), y + (dy == null ? -2 : dy)); };
+  const arrow = (len, col) => { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + ux * len * z, cy + uy * len * z); g.stroke();
+    g.fillStyle = col; g.fillRect(cx + ux * len * z - 3, cy + uy * len * z - 3, 6, 6); };
+  g.globalAlpha = a;
+  switch (t.k) {
+  case 'spout':
+    if (+t.aim > 0) { g.strokeStyle = 'rgba(210,71,59,0.7)'; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, t.aim * z, 0, Math.PI * 2); g.stroke(); g.setLineDash([]); }
+    else { g.setLineDash([4, 3]); arrow(Math.min(wayReach(t, 30), 30), '#f39a2a'); g.setLineDash([]); }
+    g.drawImage(+t.aim > 0 ? ICON.spoutaim : ICON.spout, x, y, z, z);
+    lbl(+t.clock > 0 ? t.clock + 's' : (t.stopped ? 'OFF' : 'TRIGGER')); break;
+  case 'leap':
+    g.strokeStyle = '#f39a2a'; g.setLineDash([2, 3]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx, cy - t.rise * z); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#f39a2a'; g.beginPath(); g.arc(cx, cy - t.rise * z, Math.max(3, z * 0.2), 0, 7); g.fill();
+    g.drawImage(ICON.leap, x, y, z, z); lbl(+t.clock > 0 ? t.clock + 's' : (t.stopped ? 'OFF' : 'TRIGGER'), null, z - 1, '#d8d0bd'); break;
+  case 'wheel': {
+    g.strokeStyle = 'rgba(243,154,42,0.6)'; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, t.len * z, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    const an = (+t.at || 0) * Math.PI / 180; g.fillStyle = '#f39a2a';
+    for (let k = 1; k <= t.len * 2; k++) { g.beginPath(); g.arc(cx + Math.cos(an) * k * z / 2, cy - Math.sin(an) * k * z / 2, Math.max(2, z * 0.18), 0, 7); g.fill(); }
+    g.drawImage(ICON.wheel, x, y, z, z); lbl(`${t.ccw ? '\u21ba' : '\u21bb'} ${t.secs}s`); break;
+  }
+  case 'jut': {
+    const tile = { N: '^', S: 'v', W: '<', E: '>' }[t.way] || '^', [bx, by, bw, bh] = bounds(t);
+    g.globalAlpha = a * 0.6; for (let j = 0; j < bh; j++) for (let k = 0; k < bw; k++) g.drawImage(TILE[tile], (bx + k) * z, (by + j) * z, z, z); g.globalAlpha = a;
+    g.setLineDash([4, 3]); g.strokeStyle = '#d2473b'; g.lineWidth = 1.5; g.strokeRect(bx * z + 1, by * z + 1, bw * z - 2, bh * z - 2); g.setLineDash([]);
+    if (t.step != null) { const o = { N: [0, -2], S: [0, 1], W: [-2, 0], E: [1, 0] }[t.way], ex = t.way === 'W' ? bx - 2 : t.way === 'E' ? bx + bw : bx, ey = t.way === 'N' ? by - 2 : t.way === 'S' ? by + bh : by;
+      g.strokeStyle = 'rgba(210,71,59,0.45)'; g.setLineDash([2, 3]); g.strokeRect(ex * z + 1, ey * z + 1, (o[0] ? 2 : bw) * z - 2, (o[1] ? 2 : bh) * z - 2); g.setLineDash([]); }
+    lbl(t.step != null ? 'STEP ' + t.step + 's' : +t.inn > 0 ? `${t.out}s / ${t.inn}s` : (t.stopped ? 'OFF' : 'TRIGGER')); break;
+  }
+  case 'flame': {
+    const len = Math.min(t.len, wayReach(t, t.len));
+    g.fillStyle = 'rgba(255,170,60,0.55)'; g.fillRect(ux ? (ux > 0 ? x + z : x - len * z) : x + z * 0.2, uy ? (uy > 0 ? y + z : y - len * z) : y + z * 0.2, ux ? len * z : z * 0.6, uy ? len * z : z * 0.6);
+    g.save(); g.translate(cx, cy); g.rotate(Math.atan2(uy, ux)); g.drawImage(ICON.flame, -z / 2, -z / 2, z, z); g.restore();
+    lbl(+t.on > 0 ? `${t.on}s / ${t.off}s` : (t.stopped ? 'OFF' : 'ON')); break;
+  }
+  case 'bellows': {
+    const len = wayReach(t, t.reach), hw = t.width / 2, px = -uy, py = ux, sx = cx + ux * z / 2, sy = cy + uy * z / 2;
+    g.fillStyle = 'rgba(200,230,255,0.16)'; g.strokeStyle = 'rgba(200,230,255,0.6)'; g.setLineDash([4, 3]); g.lineWidth = 1; g.beginPath();
+    g.moveTo(sx + px * hw * z, sy + py * hw * z); g.lineTo(sx + px * hw * z + ux * len * z, sy + py * hw * z + uy * len * z);
+    g.lineTo(sx - px * hw * z + ux * len * z, sy - py * hw * z + uy * len * z); g.lineTo(sx - px * hw * z, sy - py * hw * z); g.closePath(); g.fill(); g.stroke(); g.setLineDash([]);
+    for (let k = 1; k <= Math.min(3, Math.floor(len)); k++) { const ax = sx + ux * k * z * len / 3.5, ay = sy + uy * k * z * len / 3.5; g.strokeStyle = 'rgba(200,230,255,0.8)'; g.beginPath(); g.moveTo(ax - ux * 6 + px * 4, ay - uy * 6 + py * 4); g.lineTo(ax, ay); g.lineTo(ax - ux * 6 - px * 4, ay - uy * 6 - py * 4); g.stroke(); }
+    g.save(); g.translate(cx, cy); g.rotate(Math.atan2(uy, ux)); g.drawImage(ICON.bellows, -z / 2, -z / 2, z, z); g.restore();
+    lbl(`${t.force}/s` + (+t.on > 0 ? ` ${t.on}s / ${t.off}s` : t.stopped ? ' OFF' : '')); break;
+  }
+  }
+  g.globalAlpha = 1;
+  if (t.tag && z >= 16) { g.fillStyle = '#e9c24c'; g.font = Math.max(9, z * 0.4) + 'px VT323, monospace'; g.fillText(t.tag, x + 2, y + bounds(t)[3] * z + z * 0.45); }
 }
 
 /* ---- the pointer ---- */
@@ -470,7 +552,7 @@ function down(e) {
     if (proto.k === 'belt') proto.w = Math.min(proto.w, T.map.w - x);
     if (proto.k === 'chain') proto.h = Math.min(proto.h, T.map.h - y);
     if (proto.k === 'tomb' && x + 2 > T.map.w) { E.toast('A SARCOPHAGUS IS TWO TILES WIDE'); return; }
-    if (['gate', 'plate', 'zone', 'current', 'switch', 'ledge', 'crack', 'bell', 'stone', 'ghost', 'press', 'belt', 'chain'].includes(proto.k)) proto.tag = SC.newTag(T.map, proto.k === 'current' ? 'water' : proto.k);
+    if (['gate', 'plate', 'zone', 'current', 'switch', 'ledge', 'crack', 'bell', 'stone', 'ghost', 'press', 'belt', 'chain', 'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'].includes(proto.k)) proto.tag = SC.newTag(T.map, proto.k === 'current' ? 'water' : proto.k);
     change(() => { const o = SC.add(T.map, Object.assign(proto, { x, y })); T.sel = o.id; });
     if (proto.k === 'mob' && proto.kind === 'MOB_CRAB') {           /* a coin crab: straight on to painting its way */
       T.tool = { kind: 'paint', id: T.sel }; document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', 'false'));
@@ -632,6 +714,38 @@ function paneThing(t) {
       <div class="field"><label for="tSpd">Speed</label>${numIn('tSpd', t.speed, 0.1, 20, 0.1)}</div>
       <p class="note">Tiles a second. It is floor: lay it in the floor's row. ${esc(SC.KIT_SAYS.belt)}</p>`; break;
   case 'torch': h += '<p class="note">Light on the back wall, and on all about it.</p>'; break;
+  /* things to dodge (29 November) */
+  case 'spout': case 'leap': case 'wheel': case 'jut': case 'flame': case 'bellows': {
+    const ways = t.k === 'jut' || t.k === 'flame' ? SC.WAYS4 : SC.WAYS8, wsel = `<div class="field"><label for="dWay">${t.k === 'jut' ? 'Points' : 'Way'}</label><select id="dWay">${ways.map(w => opt(w, SC.WAY_NAMES[w], t.way)).join('')}</select></div>`;
+    const warn = `<div class="field"><label for="dWarn">Warning s</label>${numIn('dWarn', t.warn, 0, 5, 0.05)}</div>`;
+    if (t.k === 'spout') h += `${+t.aim > 0 ? '' : wsel}<div class="field"><label for="dAim">Aims, tiles</label>${numIn('dAim', t.aim || 0, 0, 30)}</div>
+      <div class="field"><label for="dClk">Every</label>${numIn('dClk', t.clock || 0, 0, 120, 0.1)}</div>${+t.clock > 0 ? `<div class="field"><label for="dAt">Begins at</label>${numIn('dAt', t.at || 0, 0, 120, 0.1)}</div>` : ''}
+      <div class="field"><label for="dSpd">Speed</label>${numIn('dSpd', t.speed, 1, 30, 0.5)}</div>${warn}
+      <p class="note">Aims: 0 spits straight its way; more turns it to the caster within that many tiles, and it spits only with nothing between. Every: seconds between, 0 for none (then each trigger's ON or FLIP, once). Speed in tiles a second. The warning is its mouth's glow.</p>`;
+    if (t.k === 'leap') h += `<div class="field"><label for="dRise">Leaps, tiles</label>${numIn('dRise', t.rise, 1, 16)}</div>
+      <div class="field"><label for="dClk">Every</label>${numIn('dClk', t.clock || 0, 0, 120, 0.1)}</div>${+t.clock > 0 ? `<div class="field"><label for="dAt">Begins at</label>${numIn('dAt', t.at || 0, 0, 120, 0.1)}</div>` : ''}${warn}
+      <p class="note">It rises from this tile's middle and falls back into it. Every 0: each trigger's ON or FLIP, once. The warning bubbles where it will come from.</p>`;
+    if (t.k === 'wheel') h += `<div class="field"><label for="dLen">Bar, tiles</label>${numIn('dLen', t.len, 1, 8)}</div>
+      <div class="field"><label for="dSecs">A turn in</label>${numIn('dSecs', t.secs, 0.5, 60, 0.1)}</div><div class="field"><label for="dAt">Starts at &deg;</label>${numIn('dAt', t.at || 0, 0, 359, 5)}</div>
+      <div class="row"><label><input type="checkbox" id="dCcw"${t.ccw ? ' checked' : ''}> Against the clock</label></div>
+      <p class="note">Two fireballs a tile along the bar, through stone as through air. The angle: 0 east, 90 up.</p>`;
+    if (t.k === 'jut') h += `${wsel}<div class="field"><label for="dN">Tiles</label>${numIn('dN', t.n, 1, 16)}</div>
+      <div class="row"><label><input type="checkbox" id="dJClk"${+t.inn > 0 ? ' checked' : ''}> On a clock</label><label><input type="checkbox" id="dStep"${t.step != null ? ' checked' : ''}> At a step</label></div>
+      <div class="field"><label for="dOut">Out s</label>${numIn('dOut', t.out, 0.1, 120, 0.1)}</div>${+t.inn > 0 ? `<div class="field"><label for="dIn">In s</label>${numIn('dIn', t.inn, 0.2, 120, 0.1)}</div><div class="field"><label for="dAt">Begins at</label>${numIn('dAt', t.at || 0, 0, 120, 0.1)}</div>` : ''}
+      ${t.step != null ? `<div class="field"><label for="dStepS">Rattle s</label>${numIn('dStepS', t.step, 0, 5, 0.05)}</div>` : warn}
+      <p class="note">Up and down lie along a row, left and right down a column, each in the open tile beside the stone they come from. At a step: the caster within two tiles before their points sets them rattling, then out. Neither: a trigger's ON or FLIP sends them out once. TUNING: spikes.</p>`;
+    if (t.k === 'flame') h += `${wsel}<div class="field"><label for="dLen">Reach, tiles</label>${numIn('dLen', t.len, 1, 16)}</div>
+      <div class="row"><label><input type="checkbox" id="dFClk"${+t.on > 0 ? ' checked' : ''}> On a clock</label></div>
+      ${+t.on > 0 ? `<div class="field"><label for="dOn">Lit s</label>${numIn('dOn', t.on, 0.2, 120, 0.1)}</div><div class="field"><label for="dOff">Out s</label>${numIn('dOff', t.off, 0.2, 120, 0.1)}</div><div class="field"><label for="dAt">Begins at</label>${numIn('dAt', t.at || 0, 0, 120, 0.1)}</div>` : ''}${warn}
+      <p class="note">The flame stops short of stone. Without a clock it burns while on: OFF at the start keeps it out till a trigger's ON. The warning is its sputter.</p>`;
+    if (t.k === 'bellows') h += `${wsel}<div class="field"><label for="dForce">Push /s</label>${numIn('dForce', t.force, 0.5, 20, 0.5)}</div>
+      <div class="field"><label for="dReach">Reach</label>${numIn('dReach', t.reach, 1, 24)}</div><div class="field"><label for="dWidth">Wide</label>${numIn('dWidth', t.width, 1, 8)}</div>
+      <div class="row"><label><input type="checkbox" id="dFClk"${+t.on > 0 ? ' checked' : ''}> On a clock</label></div>
+      ${+t.on > 0 ? `<div class="field"><label for="dOn">Blows s</label>${numIn('dOn', t.on, 0.2, 120, 0.1)}</div><div class="field"><label for="dOff">Still s</label>${numIn('dOff', t.off, 0.2, 120, 0.1)}</div><div class="field"><label for="dAt">Begins at</label>${numIn('dAt', t.at || 0, 0, 120, 0.1)}</div>` : ''}
+      <p class="note">Tiles a second at its mouth, half that at the end of its reach; the walk is 4.5. Upward, about ten hold the caster against its fall, more lift it. The gust is never seen; only the caster feels it.</p>`;
+    h += `<p class="note">${esc(SC.DODGE_SAYS[t.k])} The dream is not taught it.</p>`;
+    break;
+  }
   case 'snow': h += `<div class="row"><label>Across</label>${numIn('tFw', t.w, 1, T.map.w)}<label>Down</label>${numIn('tFh', t.h, 1, T.map.h)}</div>
       <div class="row"><label><input type="checkbox" id="tSky"${t.sky ? ' checked' : ''}> The wall broken away onto a night sky</label></div>
       <p class="note">Snow falling in the box, behind all that stands; in any month, Christmas or not. Click inside it with the tool off to choose it again.</p>`; break;
@@ -671,7 +785,7 @@ function paneThing(t) {
     break;
   }
   }
-  if (['plat', 'flow', 'current', 'haz', 'press', 'belt', 'bell'].includes(t.k)) h += `<div class="row"><label><input type="checkbox" id="tStop"${t.stopped ? ' checked' : ''}> OFF at the start: still till a trigger's ON</label></div>`;
+  if (['plat', 'flow', 'current', 'haz', 'press', 'belt', 'bell', 'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'].includes(t.k)) h += `<div class="row"><label><input type="checkbox" id="tStop"${t.stopped ? ' checked' : ''}> OFF at the start: still till a trigger's ON</label></div>`;
   if (['chain', 'spring', 'ghost'].includes(t.k)) h += `<div class="row"><label><input type="checkbox" id="tStop"${t.stopped ? ' checked' : ''}> OFF at the start: ${t.k === 'chain' ? 'hauled up' : t.k === 'spring' ? 'flat' : +t.on > 0 ? 'its clock stopped' : 'hidden'} till a trigger's ON</label></div>`;
   if (['ledge', 'fall'].includes(t.k)) h += `<div class="row"><label><input type="checkbox" id="tStop"${t.stopped ? ' checked' : ''}> OFF at the start: not there till a trigger's ON</label></div>`;
   if (['gold', 'key', 'life'].includes(t.k)) h += `<div class="row"><label><input type="checkbox" id="tLoose"${t.loose ? ' checked' : ''}> Loose: it falls, and water carries it</label></div>`;
@@ -815,6 +929,17 @@ function wireThing(t) {
   n('tHarm', v => { t.harm = Math.max(-1, Math.min(100, v | 0)); }); n('tWarn', v => { t.warn = v < 0 ? -1 : Math.min(10, v); });
   n('tStay', v => { t.stays = Math.max(0.5, v); }); n('tCh', v => { t.chance = Math.max(-1, Math.min(100, v | 0)); });
   on('tSafe', 'change', e => change(() => { t.safe = e.target.checked; }));
+  on('dWay', 'change', e => change(() => { t.way = e.target.value; }));
+  n('dAim', v => { t.aim = Math.max(0, Math.min(30, v | 0)); }); n('dClk', v => { t.clock = v > 0 ? Math.max(0.4, Math.min(120, v)) : 0; });
+  n('dAt', v => { t.at = Math.max(0, Math.min(t.k === 'wheel' ? 359 : 120, v)); }); n('dSpd', v => { t.speed = Math.max(1, Math.min(30, v)); }); n('dWarn', v => { t.warn = Math.max(0, Math.min(5, v)); });
+  n('dRise', v => { t.rise = Math.max(1, Math.min(16, v | 0)); }); n('dLen', v => { t.len = Math.max(1, Math.min(t.k === 'wheel' ? 8 : 16, v | 0)); }); n('dSecs', v => { t.secs = Math.max(0.5, Math.min(60, v)); });
+  on('dCcw', 'change', e => change(() => { t.ccw = e.target.checked; }));
+  n('dN', v => { t.n = Math.max(1, Math.min(16, (t.way === 'N' || t.way === 'S' ? T.map.w - t.x : T.map.h - t.y), v | 0)); });
+  on('dJClk', 'change', e => change(() => { t.inn = e.target.checked ? 1.5 : 0; })); on('dStep', 'change', e => change(() => { t.step = e.target.checked ? 0.35 : null; }));
+  n('dOut', v => { t.out = Math.max(0.1, Math.min(120, v)); }); n('dIn', v => { t.inn = Math.max(0.2, Math.min(120, v)); }); n('dStepS', v => { t.step = Math.max(0, Math.min(5, v)); });
+  on('dFClk', 'change', e => change(() => { if (e.target.checked) { t.on = t.k === 'flame' ? 1.5 : 2; t.off = 2; } else { t.on = 0; t.off = 0; } }));
+  n('dOn', v => { t.on = Math.max(0.2, Math.min(120, v)); }); n('dOff', v => { t.off = Math.max(0.2, Math.min(120, v)); });
+  n('dForce', v => { t.force = Math.max(0.5, Math.min(20, v)); }); n('dReach', v => { t.reach = Math.max(1, Math.min(24, v | 0)); }); n('dWidth', v => { t.width = Math.max(1, Math.min(8, v | 0)); });
   on('tDup', 'click', () => change(() => { const o = SC.add(T.map, Object.assign(JSON.parse(JSON.stringify(t)), { x: Math.min(T.map.w - 1, t.x + 1) })); T.sel = o.id; }));
   on('tDel', 'click', () => removeSelected());
   if (t.k === 'haz') wireFx(t);

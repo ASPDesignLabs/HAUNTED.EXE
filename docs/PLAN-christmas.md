@@ -205,3 +205,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
   the owner's word. Step 3 done. Left: the owner's hand on it, the balance weighed properly if wanted, a release.
 - 29 November 2026: released as 1.0.0b21.14, "The Dead Keep Christmas", at the owner's word, with main's 1.0.0b21.13 merged in;
   CI built and smoke-tested the Windows and browser builds from the branch first.
+- 29 November 2026: the World Editor republished (version 17) with Part 2's tools, its PLAY on a browser build of 1.0.0b21.14 (on the
+  side passages' work branch, `claude/vibrant-knuth-bto34b`, merged from main). The tools not yet tried by the owner.

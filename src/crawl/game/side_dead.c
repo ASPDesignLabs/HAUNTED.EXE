@@ -872,7 +872,7 @@ static int sd_shot_meets(SdShot *s) {                              /* 1: it stru
         if (SD.dying || SD.inv_t > 0.0f) return 0;
         for (int k = 0; k < n; k++)
             if (sd_fig_px(cx + dx[k], cy + dy[k])) {
-                G.blame = (Blame){ BL_MOB, s->from >= 0 ? s->from : MOB_SKEL, 0 };
+                G.blame = s->from == -2 ? (Blame){ BL_HAZARD, 0, 0 } : (Blame){ BL_MOB, s->from >= 0 ? s->from : MOB_SKEL, 0 };   /* (-2: a spout's, side_dodge.c) */
                 if (s->from >= 0) sd_foe_kind(s->from, s->x - s->vx * 0.2f, s->y);   /* the panel: who threw it (2j) */
                 sd_hurt(s->dmg, s->el, s->x - s->vx);
                 s->alive = 0;

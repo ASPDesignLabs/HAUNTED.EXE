@@ -9,7 +9,9 @@
 enum { SDT_DOOR, SDT_PLAT, SDT_FALL, SDT_FLOW, SDT_MOB, SDT_GOLD, SDT_KEY, SDT_LIFE, SDT_SWITCH, SDT_TORCH,
        SDT_GATE, SDT_PLATE, SDT_ZONE, SDT_CURRENT, SDT_HAZ, SDT_LEDGE, SDT_POWER,   /* LEDGE, POWER: 26 November */
        SDT_CHAIN, SDT_SPRING, SDT_CRACK, SDT_STONE, SDT_BELL, SDT_GHOST, SDT_PRESS, SDT_TOMB, SDT_BELT,   /* the kit: 27 November */
-       SDT_VERMIN, SDT_SNOW, SDT_TREE, NSDT };   /* VERMIN x y RAT|LING: a rat or a spiderling, not a kind (docs/PLAN-vermin.md; side_vermin.c), a 0 or 1 */
+       SDT_VERMIN, SDT_SNOW, SDT_TREE,
+       SDT_SPOUT, SDT_LEAP, SDT_WHEEL, SDT_JUT, SDT_FLAME, SDT_BELLOWS,   /* things to dodge (29 November; side_dodge.c) */
+       NSDT };   /* VERMIN x y RAT|LING: a rat or a spiderling, not a kind (docs/PLAN-vermin.md; side_vermin.c), a 0 or 1 */
 /* small things that move (docs/PLAN-vermin.md): on a MOB line, SPAN n (the skull hopper's bounds either side of it, tiles; f0, 0 its
  * own 4) and GOLD IT_* (what a coin crab leaves; f1, 0 coins); after a coin crab's MOB line, CPATH x y, the cells of its way in order,
  * the last the place it runs to (w the first in cpc, h how many) */
@@ -44,7 +46,26 @@ typedef struct { uint8_t x, y; int8_t l, r; uint8_t ceil; } SdCut;
  * powerup, taken in passing, a: 0 casting twice as quick, 1 harm doubled, 2 untouchable; f0 seconds (10). SWITCH ... TIMER s: thrown,
  * it goes back by itself after f0 seconds, a metronome quickening the while. FALL ... OFF: no block there till a trigger's ON. */
 enum { PW_RAPID, PW_MIGHT, PW_WARD, NPW };   /* the last five: 26 November, the owner's puzzles and the crypt's traps */
-enum { SDF_GOAL = 1, SDF_LOOP = 2, SDF_TOGGLE = 4, SDF_OFF = 8, SDF_LOOSE = 16, SDF_POISON = 32, SDF_OPEN = 64, SDF_ZONE = 128, SDF_SAFE = 256 };
+enum { SDF_GOAL = 1, SDF_LOOP = 2, SDF_TOGGLE = 4, SDF_OFF = 8, SDF_LOOSE = 16, SDF_POISON = 32, SDF_OPEN = 64, SDF_ZONE = 128, SDF_SAFE = 256,
+       SDF_STEP = 512, SDF_CCW = 1024 };                           /* a jut's spikes woken by a step; a fire wheel turning against the clock */
+/* Things to dodge (the owner, 29 November; side_dodge.c, docs/PLAN-side.md 2m). A way is E NE N NW W SW S SE (a 0 to 7 by eighths of a
+ * turn, 0 east, 2 north); one of four ways, E N W S. Each answers the triggers: with a clock, ON runs it and OFF stops it; without,
+ * an ON or a FLIP sets it off once (a spout, a leap, a jut) or lights it (a flame, the bellows: ON on, OFF off, FLIP the other).
+ * SPOUT x y way [AIM reach] [CLOCK every [AT s]] [SPEED tiles] [WARN s]: a stone mouth that spits a fireball along its way at SPEED
+ *   tiles a second (f2, 7), every f0 seconds (f1 where it begins), after a glow of f3 (0.5). AIM: it turns to the caster within b tiles
+ *   with nothing between, and spits only then.
+ * LEAP x y h [CLOCK every [AT s]] [WARN s]: a fireball that leaps from the tile straight up a tiles (1 to 16) and falls back, every f0
+ *   seconds, after f3 (0.6) of bubbling.
+ * WHEEL x y len secs [CCW] [AT deg]: fireballs on a bar a tiles long (1 to 8), two a tile, turning about the tile's middle once every f0
+ *   seconds; CCW the other way; f1 the bar's angle at the start. ON turns it, OFF stops it, FLIP turns it about.
+ * JUT x y n N|S|W|E [CLOCK out in [AT s]] [OUT s] [STEP s] [WARN s]: spikes hidden in n tiles, a along a row pointing up (N, a 0) or down
+ *   (S, 1), down a column pointing left (W, 2) or right (E, 3); out f0 seconds (1), in f1 (with a clock), f2 where it begins; f3 (0.4)
+ *   their rattle first. STEP: stood near (within two tiles before their points), they rattle STEP's seconds (in f3) and strike.
+ * FLAME x y E|N|W|S len [CLOCK on off [AT s]] [WARN s]: an iron nozzle whose flame runs b tiles (1 to 16) its way, short of stone; lit f0
+ *   seconds, out f1, f2 where it begins, sputtering f3 (0.6) before it catches.
+ * BELLOWS x y way force reach [WIDTH w] [CLOCK on off [AT s]]: a bellows whose unseen gust pushes the caster, and nothing else, its way at
+ *   f0 tiles a second (0.5 to 20; up, ten of them hold the caster against its fall), b tiles out (1 to 24, short of stone), w tiles wide
+ *   (1 to 8); blowing f1 seconds and still f2, f3 where it begins. */
 /* A thing, at a tile (x, y). DOOR: a its link, GOAL; it stands on the tile below, two tiles high. PLAT: w tiles wide, (a, b) its
  * way, f0 how far (tiles), f1 how fast (tiles a second), f2 the wait at each end (s), f3 where it begins (0 to 1); LOOP: on round
  * and back to its start at once, else back and forth. FALL: f0 the shaking before it goes, f1 how long till it is back. FLOW: w by
@@ -79,7 +100,8 @@ enum { TU_WALK, TU_RUN, TU_CREEP, TU_ACCEL, TU_BRAKE, TU_AIR, TU_JUMP, TU_GRAV_H
        TU_FLASK_NEAR, TU_FLASK_FAR, TU_FLASK_LIFT, TU_FLASK_HOLD, TU_DEAD_PACE, TU_DEAD_SIGHT, TU_CAM_LEAD,
        TU_CAST_EVERY, TU_FLASK_AIM, TU_JUMP_SND, TU_DEATH_SND,
        TU_BONE_TIME, TU_BONE_GRAV, TU_BONE_AIM, TU_DEAD_WIND, TU_DEAD_MEMORY, TU_DEAD_SHOT,
-       TU_CLIMB, TU_SPRING, TU_SLATE, TU_WEB, TU_PRESS, TU_SLOPE_UP, TU_SLOPE_DOWN, TU_SLIDE, NTU };     /* the kit's (27 November) */   /* CAST_EVERY and FLASK_AIM: 26 November, the owner's (fire rate doubled; the flask aimed while held); the last six
+       TU_CLIMB, TU_SPRING, TU_SLATE, TU_WEB, TU_PRESS, TU_SLOPE_UP, TU_SLOPE_DOWN, TU_SLIDE,
+       TU_FIREBALL, TU_FLAME, NTU };     /* the kit's (27 November) */   /* CAST_EVERY and FLASK_AIM: 26 November, the owner's (fire rate doubled; the flask aimed while held); the last six
                                                                the dead's (2h) */
 static const struct { const char *name; float def, lo, hi, step; const char *what; } TUNE[NTU] = {
     { "walk", 72.0f, 20.0f, 200.0f, 1.0f, "walking pace, pixels a second" },
@@ -136,6 +158,8 @@ static const struct { const char *name; float def, lo, hi, step; const char *wha
     { "slope_up", 0.35f, 0.0f, 0.9f, 0.01f, "pace lost walking up a slope, at forty-five degrees (gentler slopes lose less)" },
     { "slope_down", 0.25f, 0.0f, 1.0f, 0.01f, "pace gained walking down a slope, at forty-five degrees (gentler slopes gain less)" },
     { "slide", 40.0f, 0.0f, 200.0f, 1.0f, "sliding down a slope of forty-five degrees stood still, pixels a second (twice it on two in one)" },
+    { "fireball", 0.15f, 0.0f, 1.0f, 0.01f, "a spout's, a leaping or a wheel's fireball takes this share of health" },
+    { "flame", 0.12f, 0.0f, 1.0f, 0.01f, "a flamethrower's flame takes this share of health at each touch" },
 };
 _Static_assert(NTU <= 64, "the tuned bits fit");
 static int sd_tune_of(const char *name) { for (int k = 0; k < NTU; k++) if (!strcmp(TUNE[k].name, name)) return k; return -1; }
@@ -287,8 +311,9 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
         }
         static const char *const OPS[NSDT] = { "DOOR", "PLAT", "FALL", "FLOW", "MOB", "GOLD", "KEY", "LIFE", "SWITCH", "TORCH",
                                                "GATE", "PLATE", "ZONE", "CURRENT", "HAZ", "LEDGE", "POWER",
-                                               "CHAIN", "SPRING", "CRACK", "STONE", "BELL", "GHOST", "PRESS", "TOMB", "BELT", "VERMIN", "SNOW", "TREE" };
-        static const int NEED[NSDT] = { 4, 8, 3, 7, 4, 4, 4, 3, 4, 3, 5, 3, 5, 8, 4, 4, 4, 4, 3, 5, 6, 3, 5, 5, 3, 6, 4, 6, 4 };
+                                               "CHAIN", "SPRING", "CRACK", "STONE", "BELL", "GHOST", "PRESS", "TOMB", "BELT", "VERMIN", "SNOW", "TREE",
+                                               "SPOUT", "LEAP", "WHEEL", "JUT", "FLAME", "BELLOWS" };
+        static const int NEED[NSDT] = { 4, 8, 3, 7, 4, 4, 4, 3, 4, 3, 5, 3, 5, 8, 4, 4, 4, 4, 3, 5, 6, 3, 5, 5, 3, 6, 4, 6, 4, 4, 4, 5, 5, 5, 6 };
         int k = 0;
         while (k < NSDT && strcmp(op, OPS[k])) k++;
         if (k == NSDT) SDBAD("a word the game doesn't know: %.40s", op);
@@ -374,6 +399,60 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
         case SDT_TREE:
             if (!strcmp(w[3], "YEW")) t.a = 1; else if (strcmp(w[3], "OSSUARY")) SDBAD("a tree is OSSUARY or YEW: %.10s", w[3]);
             break;
+        case SDT_SPOUT: case SDT_LEAP: case SDT_WHEEL: case SDT_JUT: case SDT_FLAME: case SDT_BELLOWS: {
+            static const char *const WAY[8] = { "E", "NE", "N", "NW", "W", "SW", "S", "SE" };
+            int way = -1, first = 4, clocked = 0;
+            if (k != SDT_LEAP && k != SDT_WHEEL) {                 /* the way: the fourth word, or a jut's fifth */
+                const char *ww = w[k == SDT_JUT ? 4 : 3];
+                for (int d = 0; d < 8; d++) if (!strcmp(ww, WAY[d])) way = d;
+                if (way < 0 || ((k == SDT_JUT || k == SDT_FLAME) && (way & 1))) SDBAD("%.10s's way is %s: %.10s", op, k == SDT_JUT || k == SDT_FLAME ? "E, N, W or S" : "E, NE, N, NW, W, SW, S or SE", ww);
+            }
+            switch (k) {
+            case SDT_SPOUT: t.a = way; t.f[2] = 7.0f; t.f[3] = 0.5f; break;
+            case SDT_LEAP: t.a = iv[3]; t.f[3] = 0.6f; if (t.a < 1 || t.a > 16) SDBAD("a fireball leaps 1 to 16 tiles"); break;
+            case SDT_WHEEL:
+                t.a = iv[3]; t.f[0] = fv[4]; first = 5;
+                if (t.a < 1 || t.a > 8) SDBAD("a fire wheel's bar is 1 to 8 tiles"); if (t.f[0] < 0.5f || t.f[0] > 60.0f) SDBAD("a fire wheel turns once in half a second to 60");
+                break;
+            case SDT_JUT: {
+                int n2 = iv[3];
+                t.a = way == 2 ? 0 : way == 6 ? 1 : way == 4 ? 2 : 3; t.f[0] = 1.0f; t.f[3] = 0.4f; first = 5;
+                if (n2 < 1 || n2 > 16) SDBAD("spikes that jut are 1 to 16 tiles along");
+                if (t.a < 2) t.w = n2; else t.h = n2;
+                if (t.x + t.w > L->w || t.y + t.h > L->h) SDBAD("spikes that jut run off the map");
+                break;
+            }
+            case SDT_FLAME: t.a = way / 2; t.b = iv[4]; t.f[0] = 1.5f; t.f[1] = 2.0f; t.f[3] = 0.6f; first = 5;
+                if (t.b < 1 || t.b > 16) SDBAD("a flame runs 1 to 16 tiles"); break;
+            case SDT_BELLOWS: t.a = way; t.f[0] = fv[4]; t.b = iv[5]; first = 6;
+                if (t.f[0] < 0.5f || t.f[0] > 20.0f) SDBAD("a bellows blows 0.5 to 20 tiles a second"); if (t.b < 1 || t.b > 24) SDBAD("a bellows reaches 1 to 24 tiles");
+                break;
+            }
+            for (int i = first; i < n; i++) {
+                if (!strcmp(w[i], "CLOCK") && (k == SDT_SPOUT || k == SDT_LEAP) && i + 1 < n) { t.f[0] = (float)atof(w[++i]); clocked = 1; }
+                else if (!strcmp(w[i], "CLOCK") && k == SDT_JUT && i + 2 < n) { t.f[0] = (float)atof(w[i + 1]); t.f[1] = (float)atof(w[i + 2]); i += 2; clocked = 1; }
+                else if (!strcmp(w[i], "CLOCK") && k == SDT_FLAME && i + 2 < n) { t.f[0] = (float)atof(w[i + 1]); t.f[1] = (float)atof(w[i + 2]); i += 2; clocked = 1; }
+                else if (!strcmp(w[i], "CLOCK") && k == SDT_BELLOWS && i + 2 < n) { t.f[1] = (float)atof(w[i + 1]); t.f[2] = (float)atof(w[i + 2]); i += 2; clocked = 1; }
+                else if (!strcmp(w[i], "AT") && i + 1 < n) t.f[k == SDT_BELLOWS ? 3 : k == SDT_JUT || k == SDT_FLAME ? 2 : 1] = (float)atof(w[++i]);
+                else if (!strcmp(w[i], "AIM") && k == SDT_SPOUT && i + 1 < n) t.b = atoi(w[++i]);
+                else if (!strcmp(w[i], "SPEED") && k == SDT_SPOUT && i + 1 < n) t.f[2] = (float)atof(w[++i]);
+                else if (!strcmp(w[i], "WARN") && k != SDT_WHEEL && k != SDT_BELLOWS && i + 1 < n) t.f[3] = (float)atof(w[++i]);
+                else if (!strcmp(w[i], "OUT") && k == SDT_JUT && i + 1 < n) t.f[0] = (float)atof(w[++i]);
+                else if (!strcmp(w[i], "STEP") && k == SDT_JUT && i + 1 < n) { t.f[3] = (float)atof(w[++i]); t.flags |= SDF_STEP; }
+                else if (!strcmp(w[i], "WIDTH") && k == SDT_BELLOWS && i + 1 < n) t.w = atoi(w[++i]);
+                else if (!strcmp(w[i], "CCW") && k == SDT_WHEEL) t.flags |= SDF_CCW;
+                else if (!strcmp(w[i], "TAG")) i++;
+            }
+            if (k == SDT_FLAME && !clocked) t.f[0] = t.f[1] = 0.0f;   /* no clock: lit while on */
+            if ((k == SDT_SPOUT || k == SDT_LEAP) && clocked && (t.f[0] < 0.4f || t.f[0] > 120.0f)) SDBAD("%.10s's clock is 0.4 to 120 seconds", op);
+            if ((k == SDT_JUT || k == SDT_FLAME) && clocked && (t.f[0] < 0.2f || t.f[1] < 0.2f || t.f[0] > 120.0f || t.f[1] > 120.0f)) SDBAD("%.10s's clock is 0.2 to 120 seconds each way", op);
+            if (k == SDT_BELLOWS && clocked && (t.f[1] < 0.2f || t.f[2] < 0.2f || t.f[1] > 120.0f || t.f[2] > 120.0f)) SDBAD("a bellows' clock is 0.2 to 120 seconds each way");
+            if (k == SDT_JUT && (t.f[0] < 0.1f || t.f[0] > 120.0f)) SDBAD("spikes that jut stay out 0.1 to 120 seconds");
+            if (t.f[3] < 0.0f || t.f[3] > 5.0f) SDBAD("a warning is 0 to 5 seconds");
+            if (k == SDT_SPOUT && (t.f[2] < 1.0f || t.f[2] > 30.0f || t.b < 0 || t.b > 30)) SDBAD("a spout's fireball flies 1 to 30 tiles a second, and aims 0 to 30 tiles");
+            if (k == SDT_BELLOWS && (t.w < 1 || t.w > 8)) SDBAD("a bellows' gust is 1 to 8 tiles wide");
+            break;
+        }
         case SDT_LEDGE:
             t.w = iv[3];
             if (t.w < 1 || t.x + t.w > L->w) SDBAD("a ledge runs off the map");
