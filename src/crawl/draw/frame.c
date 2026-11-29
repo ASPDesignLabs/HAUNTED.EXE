@@ -22,11 +22,11 @@ static void crawl_render(Frame *f) {
     g_camfog = fog_at(G.px, G.py);
     fog_tint = G.tri >= 0 && G.tri_state == TRS_ON && in_trial((int)G.px, (int)G.py) ? TRI_FOG[G.tri] : 0;   /* a trial's room, turned */
     float stun = af_on(AF_STUN) ? 1.0f : 0.0f;                    /* stunned, the view swims; knocked down, it lies on the floor */
-    float ang = G.ang + G.kick + stun * 0.035f * sinf((float)G.t * 4.3f);
+    float ang = G.ang + G.kick + stun * 0.035f * sinf((float)G.t * 4.3f) + fx_shake_ang();   /* a spell's blow shakes it (docs/PLAN-spellfx.md) */
     float dx = cosf(ang), dy = sinf(ang);
     float plx = -dy * PLANE_LEN, ply = dx * PLANE_LEN;
     float down = smoothstepf(0.0f, 1.0f, G.af_k);
-    float horizon = H / 2.0f + G.hurt * 3.0f + down * 40.0f + stun * 3.0f * sinf((float)G.t * 6.1f);
+    float horizon = H / 2.0f + G.hurt * 3.0f + down * 40.0f + stun * 3.0f * sinf((float)G.t * 6.1f) + fx_shake_up();
     float camz = G.camz;
     G.camz -= 0.03f * G.hurt + 0.40f * down;
     fm_any = hz_marks();
@@ -37,6 +37,7 @@ static void crawl_render(Frame *f) {
     render_walls(f, dx, dy, plx, ply, horizon);
     render_sprites(f, dx, dy, horizon);
     render_beams(f, dx, dy, horizon);
+    render_spellfx(f, dx, dy, horizon);
     render_wisps(f, dx, dy, horizon);
     render_marks(f, dx, dy, horizon);
     render_warded(f, dx, dy, horizon);
@@ -45,6 +46,7 @@ static void crawl_render(Frame *f) {
     if (G.web_hp > 0.0f && !G.dead && !G.shop) render_web(f);
     if (G.shop) render_shop_tags(f, dx, dy, horizon);
     if (!G.dead) { render_wards(f); render_hand(f); render_vslip(f); render_latch(f); render_af_view(f); }
+    fx_post(f, dx, dy, horizon);
     lk_end();
     tl_end();                                                      /* and the light map as the game keeps it */
     wheel_grey(f);                                                 /* a wheel up: the world grey, what is drawn after keeps its colours */

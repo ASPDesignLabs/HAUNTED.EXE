@@ -820,6 +820,7 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
         if (G.ptheme == PT_SEVERANCE) d->flags |= DR_LIT;              /* nor here: everything is too clean */
         if (flipH) d->flags |= DR_FLIPH;
         if (waits) d->flags |= DR_EDGE;
+        if (SPX.bright[i] > 0.0f) d->flags |= DR_BRIGHT | DR_EDGE;  /* struck by lightning: picked out (docs/PLAN-spellfx.md) */
         if (crawl_xmas && hat_kind(m->type) && !statue) {          /* Christmas: its Santa hat */
             if (m->state == MS_WALK && (crawl_eyes[s].n || is_back(s)) && !(d->flags & (DR_EYES | DR_IMPLODE))) { d->hat = 1; d->hkind = m->type; d->hb = hat_walk_b(s) ? 1.0f : -0.6f; }
             else if (m->state == MS_DIE && m->sub != 77) { d->hat = 2; d->hkind = m->type; d->hu = m->t; }

@@ -87,7 +87,7 @@ enum { TS_PROMPT, TS_MENU, TS_GRAVES, TS_CONTROLS, TS_HELP };
 #define TITLE_IDLE 90.0f                                           /* untouched this long on its prompt: back to the dream */
 #define TITLE_LEVEL 3                                              /* its art is run I's, at level 3, as it was drawn */
 static struct {
-    int on, st, scene, sel, gsel, pad, hsel;                       /* hsel: HELP's row, the lessons or Christmas */
+    int on, st, scene, sel, gsel, pad, hsel;                       /* hsel: HELP's row: the lessons, Christmas, the spells' display */
     float t, grace, idle, press, menu, mk[NTM], gk[3], foot_t, sx, sy;
     const char *foot;
     TitlePage page[3];
@@ -237,7 +237,7 @@ static int title_tick(float dt) {                                  /* the title'
         break;
     default:                                                       /* the controls, help: back to the menu */
         if (TI.st == TS_HELP && dy && !back) {                     /* HELP's two rows */
-            int to = clampi(TI.hsel + dy, 0, 1);
+            int to = clampi(TI.hsel + dy, 0, 2);
             if (to != TI.hsel) { TI.hsel = to; snd_sfx_ex(SFX_TICK, 0.6f, 0.5f); }
             break;
         }
@@ -245,6 +245,8 @@ static int title_tick(float dt) {                                  /* the title'
             pl_read();
             if (TI.hsel == 1) {                                    /* Christmas: by the date, always, never (docs/PLAN-christmas.md) */
                 PL.xmas = (PL.xmas + 1) % 3; pl_write(); xmas_refresh(); snd_sfx_ex(SFX_TICK, 0.7f, 0.5f);
+            } else if (TI.hsel == 2) {                             /* the spells' show: full, gentle, plain (docs/PLAN-spellfx.md) */
+                PL.fx = (PL.fx + 1) % 3; pl_write(); snd_sfx_ex(SFX_TICK, 0.7f, 0.5f);
             } else if (PL.tut & TUT_L1) { PL.tut ^= TUT_AGAIN; pl_write(); snd_sfx_ex(SFX_TICK, 0.7f, 0.5f); }   /* the lessons on a new run, once given */
             else snd_sfx_ex(SFX_KNOCK, 0.5f, 0.5f);
             break;
@@ -295,19 +297,22 @@ static void title_help(Frame *f) {                                 /* HELP: the 
     dim_view(f);
     pl_read();
     int given = PL.tut & TUT_L1, on = !given || (PL.tut & TUT_AGAIN);
-    int bw = 296, bh = 150, bx = (W - bw) / 2, by = (H - bh) / 2;
+    int bw = 296, bh = 178, bx = (W - bw) / 2, by = (H - bh) / 2;
     ui_slab(f, bx, by, bw, bh, SLAB_LEDGER | SLAB_CALM, ORN_NONE, TI.t);
     ui_text16(f, (W - 4 * 8) / 2, by + 7, "HELP", FACE_INSC, R_GOLD + 12, TX_INLAID, 1);
     static const char *const L[3] = { "THE FIRST TWO LEVELS OF A RUN TEACH", "AS YOU GO, ON YOUR FIRST RUN HERE.",
                                       "THEIR LESSONS, AGAIN ON A NEW RUN:" };
     for (int i = 0; i < 3; i++) ui_text8(f, (W - (int)strlen(L[i]) * 8) / 2, by + 30 + i * 12, L[i], FACE_INSC, R_STONE + 13, TX_INLAID);
     static const char *const XM[3] = { "IN DECEMBER", "ALWAYS", "NEVER" };
-    const char *v[2] = { !given ? "THEY COME ON YOUR FIRST RUN" : on ? "YES" : "NO", XM[PL.xmas % 3] };
+    static const char *const FXW[3] = { "FULL", "GENTLE: NO FLASH, NO SHAKE", "PLAIN: AS THEY WERE" };
+    const char *v[3] = { !given ? "THEY COME ON YOUR FIRST RUN" : on ? "YES" : "NO", XM[PL.xmas % 3], FXW[PL.fx % 3] };
     ui_text8(f, (W - 23 * 8) / 2, by + 90, "CHRISTMAS IN THE CRYPT:", FACE_INSC, R_STONE + 13, TX_INLAID);
-    for (int r = 0; r < 2; r++) {                                  /* the row chosen in gold, between marks */
+    ui_text8(f, (W - 20 * 8) / 2, by + 118, "THE SPELLS' DISPLAY:", FACE_INSC, R_STONE + 13, TX_INLAID);
+    for (int r = 0; r < 3; r++) {                                  /* the row chosen in gold, between marks */
+        static const int ROW_Y[3] = { 70, 104, 132 };
         char b[40];
         snprintf(b, sizeof b, r == TI.hsel ? "- %s -" : "%s", v[r]);
-        ui_text8(f, (W - (int)strlen(b) * 8) / 2, by + (r ? 104 : 70), b, FACE_INSC, r == TI.hsel ? R_GOLD + 12 : R_STONE + 11, TX_INLAID);
+        ui_text8(f, (W - (int)strlen(b) * 8) / 2, by + ROW_Y[r], b, FACE_INSC, r == TI.hsel ? R_GOLD + 12 : R_STONE + 11, TX_INLAID);
     }
     const char *k = TI.pad ? "\1A CHANGES  \1B BACK" : "W/S CHOOSE  E CHANGES  ESC BACK";
     ui_keys(f, (W - ui_keys_width(k)) / 2, by + bh - 16, k, R_STONE + 12);

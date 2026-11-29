@@ -68,9 +68,10 @@ static const char *const PAD_WORD[PAD_COUNT] = { "\1A", "\1B", "\1X", "\1Y", "LB
 #define PL_BYTES_TOUCH 26                                          /* and touch's turning and its smoothing (docs/PLAN-mobile.md) */
 #define PL_BYTES_TUT 27                                            /* and the lessons, done or asked again (docs/PLAN-tutorial.md) */
 #define PL_BYTES_XMAS 28                                           /* and Christmas: by the date, always, never (docs/PLAN-christmas.md) */
+#define PL_BYTES_FX 29                                             /* and the spells' show: full, gentle, plain (docs/PLAN-spellfx.md) */
 enum { TUT_L1 = 1, TUT_L2 = 2, TUT_HER = 4, TUT_AGAIN = 8 };      /* PL.tut: level 1's, level 2's and her room's lessons given; again */
-static struct { uint8_t job[PAD_COUNT]; int swap, quiet, turn, mstick, read, title, tturn, tsmooth, tut, xmas; } PL;   /* mstick: the menus' stick, 0 left, 1 right, 2 either */
-static void pl_default(void) { for (int b = 0; b < PAD_COUNT; b++) PL.job[b] = (uint8_t)b; PL.swap = PL.quiet = PL.mstick = 0; PL.turn = 10; PL.title = 2; PL.tturn = 10; PL.tsmooth = 5; PL.tut = 0; PL.xmas = 0; }
+static struct { uint8_t job[PAD_COUNT]; int swap, quiet, turn, mstick, read, title, tturn, tsmooth, tut, xmas, fx; } PL;   /* mstick: the menus' stick, 0 left, 1 right, 2 either */
+static void pl_default(void) { for (int b = 0; b < PAD_COUNT; b++) PL.job[b] = (uint8_t)b; PL.swap = PL.quiet = PL.mstick = 0; PL.turn = 10; PL.title = 2; PL.tturn = 10; PL.tsmooth = 5; PL.tut = 0; PL.xmas = 0; PL.fx = 0; }
 static int pl_fixed(int b) { return b == PAD_VIEW || b == PAD_MENU; }
 static void pl_trade(int a, int b) { if (a == b || pl_fixed(a) || pl_fixed(b)) return; uint8_t t = PL.job[a]; PL.job[a] = PL.job[b]; PL.job[b] = t; }
 static void pl_read(void) {
@@ -86,6 +87,7 @@ static void pl_read(void) {
         if (n >= PL_BYTES_TOUCH) { PL.tturn = clampi(buf[24], 3, 30); PL.tsmooth = clampi(buf[25], 0, 10); }
         if (n >= PL_BYTES_TUT) PL.tut = buf[26] & 15;
         if (n >= PL_BYTES_XMAS) PL.xmas = buf[27] % 3;
+        if (n >= PL_BYTES_FX) PL.fx = buf[28] % 3;
     } else if (n == 1 && buf[0] < PAD_COUNT) pl_trade(PAD_LS, buf[0]);
     if (n < PL_BYTES_TUT) {                                        /* no lessons byte yet (before 1.0.0b21.5): someone who has played here
                                                                       already, with settings of their own or a page in the ledger, is past
@@ -97,13 +99,13 @@ static void pl_read(void) {
     }
 }
 static void pl_write(void) {
-    uint8_t b[PL_BYTES_XMAS];
+    uint8_t b[PL_BYTES_FX];
     memcpy(b, "HVQ1", 4); b[4] = 1;
     memcpy(b + 5, PL.job, PAD_COUNT);
     b[21] = (uint8_t)(PL.swap | PL.quiet << 1 | PL.mstick << 2); b[22] = (uint8_t)PL.turn;
     b[23] = (uint8_t)PL.title; b[24] = (uint8_t)PL.tturn; b[25] = (uint8_t)PL.tsmooth; b[26] = (uint8_t)PL.tut;
-    b[27] = (uint8_t)PL.xmas;
-    slot_write(SLOT_PREFS, b, PL_BYTES_XMAS);
+    b[27] = (uint8_t)PL.xmas; b[28] = (uint8_t)PL.fx;
+    slot_write(SLOT_PREFS, b, PL_BYTES_FX);
 }
 /* Christmas (docs/PLAN-christmas.md): HELP's choice, or else December by the clock. HVS_XMAS stands in for the clock (0 or 1):
  * the harness sets it to 0, so nothing it makes follows the calendar. */

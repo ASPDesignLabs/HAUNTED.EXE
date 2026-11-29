@@ -253,6 +253,7 @@ static void crawl_update(double dt) {
         }
     }
     update_shots(fdt);
+    fx_watch(fdt);                                                 /* the spells' particles: they only look (docs/PLAN-spellfx.md) */
     mk_tick(fdt);
     update_bones(fdt);
     update_doors(fdt);

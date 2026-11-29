@@ -265,6 +265,17 @@ static void render_hand(Frame *f) {
     oy += (int)(fmaxf(G.sil_k, af_on(AF_UNBOUND) ? 1.0f : 0.0f) * 18.0f);   /* the void, or Unbound: the hand drops */
     oy += (int)(G.af_k * 90.0f);                                   /* knocked down: out of sight */
     if (G.af_shake > 0.0f && af_on(AF_DOWN)) { ox += (int)(4.0f * sinf((float)G.t * 23.0f)); oy -= 6; }   /* grappled: it shoves */
+    if (SPX.recoil > 0.0f) {                                        /* a spell's kick as it goes, each its own (docs/PLAN-spellfx.md) */
+        float r = SPX.recoil * SPX.recoil;
+        switch ((int)SPX.recoil_el) {
+        case EL_FIRE: oy += (int)(6.0f * r); ox += (int)(2.0f * r); break;
+        case EL_FROST: oy += (int)(4.0f * r); break;
+        case EL_LIGHT: oy += (int)(3.0f * r); ox += (int)(3.0f * r * sinf((float)G.t * 90.0f)); break;
+        case EL_POISON: oy -= (int)(5.0f * r); break;          /* a toss */
+        case EL_SPIRIT: ox -= (int)(4.0f * r * sinf(SPX.recoil * 6.0f)); oy += (int)(2.0f * r); break;
+        default: oy += (int)(9.0f * r); ox += (int)(3.0f * r); break;   /* bone: a hard shove back */
+        }
+    }
     for (int y = 0; y < HAND_H; y++) {
         int sy = oy + y;
         if (sy < 0 || sy >= H) continue;

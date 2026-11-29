@@ -563,6 +563,9 @@ static void spirit_text(char *buf, int n) {                         /* to the te
 }
 static int spend_spirit(float c) {
     if (c <= 0.0f) return 1;
+#ifdef CRAWL_DEBUG
+    if (getenv("CRAWL_FREECAST")) return 1;                        /* testing: spells cost nothing, for the spells' sheets (docs/PLAN-spellfx.md) */
+#endif
     if (spirit() + 1e-4f < c) return 0;
     RUN.soul_frac -= c;
     while (RUN.soul_frac < -1e-5f) { RUN.soul_frac += 1.0f; RUN.souls--; }

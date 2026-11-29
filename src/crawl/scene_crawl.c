@@ -183,6 +183,8 @@
 #include "game/wisps.c"
 
 /* The debug build's stages (CRAWL_MEET, CRAWL_PACK, CRAWL_STAGE), and crawl_update: the frame's order of things */
+#include "game/spellfx.c"                                       /* the spells' particles, kept apart: only for show (docs/PLAN-spellfx.md) */
+
 #include "game/update.c"
 
 /* The merchant's rooms: her wares' sprites, the pedestals' arc, the portraits hung, gen_shop, the dream's shopping, begin_shop, purchases */
@@ -238,6 +240,9 @@
 
 /* Sprites: eyes and vapour, beams, the cat, which sprite a creature shows (mob_sprite, mob_side), render_sprites */
 #include "draw/sprites.c"
+
+/* The spells' particles drawn, their marks, Hellfire's heat, the flash (docs/PLAN-spellfx.md) */
+#include "draw/spellfx.c"
 
 /* Her wares' tags, the portrait's face, glyphs, the status bar, text wrapped, her prompts and cards, the wards' rings */
 #include "draw/hud.c"
