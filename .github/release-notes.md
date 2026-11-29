@@ -1,10 +1,10 @@
-Where Am I: the thirteenth point release of the twenty-first beta of **HAUNTED.EXE**, a Halloween screensaver for Windows in real VGA modes: a possessed 486 PC (HAUNT.EXE) and a Wolfenstein-style crypt crawl (CATACOMB) that you can take over and play by holding **H**, or any button on a game controller, for three seconds.
+The Dead Keep Christmas: the fourteenth point release of the twenty-first beta of **HAUNTED.EXE**, a Halloween screensaver for Windows in real VGA modes: a possessed 486 PC (HAUNT.EXE) and a Wolfenstein-style crypt crawl (CATACOMB) that you can take over and play by holding **H**, or any button on a game controller, for three seconds.
 
-The first side passage is in the crypt, and the passages have panels of their own.
+Through December the crypt keeps Christmas, in its own way.
 
 ### Before you upgrade
 
-Your saves carry over and still load. The ledger gains a section for three new kinds of the dead; an older save reads as having met none of them. The settings are as they were. A copy of your saves costs a moment; from a Command Prompt:
+Your saves carry over and still load; nothing in them changes. Your settings are as they were, with one more kept beside them: how Christmas comes (below). A copy of your saves costs a moment; from a Command Prompt:
 
 ```
 reg export "HKCU\Software\HalloweenVGASaver" "%USERPROFILE%\Desktop\haunted-saves-backup.reg"
@@ -12,20 +12,20 @@ reg export "HKCU\Software\HalloweenVGASaver" "%USERPROFILE%\Desktop\haunted-save
 
 ### New in this release
 
-**A side passage in the crypt.** Level 2 of the first run is redrawn: wider, with a back room behind a barred door that opens from the inside, a second secret east of the ice and eight lights hung. Two doorways in it lead into *WhereAmI*, a passage drawn by the author: the way in is in the secret's alcove, its first goal lets you out into the back room, and its second, in a sealed room of chests, brings you out where you went in.
+**Christmas in the crypt.** From the first of December to the last, by your computer's clock, CATACOMB is dressed for the season. It is an accent, not a new game: the dead are as they were, and so are the levels but for a tree or two.
 
-**The passage's own panels.** A passage no longer has the crypt's bar along the bottom. Panels float over the top of the view instead. At the left are your class, your figure's face, your lives, the spell in hand and your gold, then health in red (what you just lost shows darker red behind it, fading slowly), spirit, and experience, purple filling yellow. At the right, mirrored, is whatever of the dead you are looking at, have struck or were struck by: its name, its face and its health.
+- Every wall torch is a wreath with a candle burning in its middle, giving the same light: holly; yew threaded with finger bones and a little skull; iron and pine; or frosted and hung with bone beads, at random sconce by sconce. Events gutter and snuff them as they did the torches.
+- The gold lies as presents, a pile for each rank of it, bigger and more of them as it rises, wrapped in the crypt's own papers and tied in ribbon, chain or black lace: coffins, a reliquary, wax seals pressed with a skull, a dark rose.
+- The skeletons, their guards and the knights wear Santa hats. Struck down, a skeleton's hat floats down after it, its tail flying, and stays on its bones. The merchant wears one between her ears, and the rats in the side passages wear little ones.
+- Two trees stand in each level's rooms, candlelit and solid: the Ossuary Fir, rising from a heap of skulls, and the Mourning Yew, cobwebbed in a carved reliquary. None in the shop, a pocket or a boss's level.
+- In the side passages the moss on the blocks is snow, the ledges carry it, and icicles hang.
 
-**For the passages to come.** None of these is in a level yet. Each can be walked in the browser at [play/?side=0](https://aspdesignlabs.github.io/HAUNTED.EXE/play/?side=0) to `?side=6`, `?side=6` being the builder's kit, and the World Editor can draw all of them:
+**When it comes.** On through December, off the rest of the year. To see it now, or never: the title screen's HELP has a second row, CHRISTMAS IN THE CRYPT, which goes IN DECEMBER, ALWAYS or NEVER (W and S choose the row, E changes it). The choice is kept.
 
-- Slopes at four grades, on floors and hanging from roofs. They are slower uphill and quicker down; you slide if you stand still on the steeper ones.
-- Spikes pointing down, left and right, and a spiked block that hurts from every side.
-- Rats, and spiderlings that keep to the stone round every corner and drop from roofs.
-- Three new kinds of the dead: the skull hopper, the bile leech under its pool, and the coin crab, which lies as a coin until you come near and then runs for it, caught for its gold.
-- The builder's kit: wet slate, cobweb, chains, springboards, cracked masonry, bell stones and their bell, ghost stone, presses, sarcophagi and belts.
+**For the World Editor.** Trees can be laid by hand on a drawn level, as two more lights; they stand only while Christmas is on, and as many as you like. A side passage can have falling snow, over its back wall or through it broken onto a night sky, in any month, and trees of its own, which stand only at Christmas.
 
 ### What has been tested
 
-Nobody has played this by hand. Everything is tested in the test harness only: nothing has been run under Wine, and the Windows build was compiled and smoke-tested by GitHub Actions and by nothing else. The browser build was also run in a headless Chromium.
+Nobody has played this by hand. Everything is tested in the test harness only: nothing has been run under Wine, and the Windows and browser builds were compiled and smoke-tested by GitHub Actions and by nothing else.
 
-In the harness the dream went through *WhereAmI* on sixteen seeds, never hurt and never losing a life. A scripted person walked every slope and was hurt by every kind of spike, and tried each piece of the kit. Rats and spiderlings ran the slopes, and the crab ran and was caught in a passage and in the crypt. The crypt's own dream through the redrawn level 2, on eight seeds, died twice where the build before died nine times, both deaths on later levels where chance has more to do with it than the change. The dream does not find *WhereAmI*, because both doorways are behind things it does not open, and it has not been taught the kit. A spiked block two tiles high stops it. Where none of this is, the game logged the same lines as the build before, to the line, and ran clean under AddressSanitizer and UBSan.
+Every picture is drawn by the same code that drew the sheets the author approved, and matches them to the pixel. With Christmas off, the game logs the same lines as the build before, to the line. With it on, nothing the dead or the dream do changes but for the trees, which are solid: the testing was kept light at the author's word, so how the trees bear on the dream was looked at on two seeds only, where it went about as far and died about as often as without them, which two seeds cannot tell apart from chance. It ran clean under AddressSanitizer and UBSan, with Christmas on, in the crypt and in a passage.

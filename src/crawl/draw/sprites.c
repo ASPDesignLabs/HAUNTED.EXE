@@ -90,6 +90,81 @@ static void eyes_put(Frame *f, const Draw *d, int *sx, int *sy, int n, float es)
     }
 }
 
+/* Christmas (docs/PLAN-christmas.md): a Santa hat (crawl_xmas_hat, the owner's approved sheet) on a skeleton, pinned from where its
+ * eyes are recorded, over the two for a front, behind the one for a side, at its front's place for a back; drawn after the body, before
+ * the eyes, so they show over it; its tail bouncing with the walk. Struck, it leaves the head and drifts down, rocking, the bag drawn
+ * taut up after its pompom, and comes to rest on the bones, which keep it (Deco.hat). Drawing only. */
+#define HAT_FALL 1.6f                                              /* seconds from the head to the bones */
+#define HAT_ROOM 24                                                /* rows above the picture a hat may take */
+static int hat_kind(int type) { return type == MOB_SKEL || type == MOB_SHIELD || type == MOB_KNIGHT; }
+static int hat_front(int kind) { return kind == MOB_KNIGHT ? SP_KNIGHT_A : kind == MOB_SHIELD ? SP_SHIELD_A : SP_SKEL_A; }
+static int hat_walk_b(int s) {                                     /* the second step: the tail swings the other way */
+    return s == SP_SKEL_B || s == SP_SKEL_SB || s == SP_SKEL_BKB || s == SP_SHIELD_B || s == SP_SHIELD_XB || s == SP_SHIELD_SB || s == SP_SHIELD_BKB
+        || s == SP_KNIGHT_B || s == SP_KNIGHT2_B || s == SP_KNIGHT3_B || s == SP_KNIGHT_SB;
+}
+static void hat_rest(int kind, float *x, float *y) {               /* where it comes to rest: the top of the bones, their middle */
+    static float rx[3], ry[3]; static int done[3];
+    int k = kind == MOB_KNIGHT ? 2 : kind == MOB_SHIELD ? 1 : 0;
+    if (!done[k]) {
+        const uint8_t *s = crawl_spr[KINDS[kind].remains];
+        int top = TS - 1, lx = 0, rxx = 0, n = 0;
+        for (int xx = 0; xx < TS; xx++) for (int yy = 0; yy < TS; yy++) if (s[xx * TS + yy] != C_CLEAR) { if (yy < top) top = yy; break; }
+        for (int xx = 0; xx < TS; xx++) if (s[xx * TS + imin(TS - 1, top + 1)] != C_CLEAR) { if (!n) lx = xx; rxx = xx; n++; }
+        rx[k] = (lx + rxx) * 0.5f + 0.5f; ry[k] = top + 2.0f; done[k] = 1;
+    }
+    *x = rx[k]; *y = ry[k];
+}
+static const uint8_t *hat_canvas(const Draw *d) {                /* its hat drawn over a picture with room above it; a worn hat and
+                                                                      one at rest have few shapes, so they are drawn once and kept */
+    enum { NCACHE = 24, CH = TS + HAT_ROOM };
+    static uint8_t cache[NCACHE][TS * CH], fresh[TS * CH];
+    static int ckey[NCACHE], cnext, cinit;
+    if (!cinit) { for (int i = 0; i < NCACHE; i++) ckey[i] = -1; cinit = 1; }
+    int resting = d->hat == 2 && d->hu >= HAT_FALL;
+    int key = d->hat == 1 ? ((d->spr * 2 + (d->hb > 0.0f)) * 32 + d->hkind) : resting ? (1 << 30 | d->hkind) : -1;
+    for (int i = 0; key >= 0 && i < NCACHE; i++) if (ckey[i] == key) return cache[i];
+    uint8_t *cv = fresh;
+    if (key >= 0) { cv = cache[cnext]; ckey[cnext] = key; cnext = (cnext + 1) % NCACHE; }
+    memset(cv, C_CLEAR, sizeof fresh);
+    float w = d->hkind == MOB_KNIGHT ? 5.0f : 5.5f, h = d->hkind == MOB_KNIGHT ? 6.5f : 7.0f;
+    const EyeAt *fe = &crawl_eyes[hat_front(d->hkind)];
+    float fx = (fe->x[0] + fe->x[1]) * 0.5f + 0.5f, fy = fe->y[0];
+    if (d->hat == 1) {                                             /* worn */
+        const EyeAt *e = &crawl_eyes[d->spr];
+        float cx = fx, ey = fy; int flop = -1;
+        if (e->n == 2) { cx = (e->x[0] + e->x[1]) * 0.5f + 0.5f; ey = e->y[0]; flop = 1; }
+        else if (e->n == 1) { cx = e->x[0] - 3.5f; ey = e->y[0]; }   /* a side faces right: the tip falls behind */
+        crawl_xmas_hat(cv, TS, CH, cx, ey - 3.0f + HAT_ROOM, w, h, flop, d->hb, 0.0f, e);
+    } else {                                                       /* fallen: drifting down, then at rest on the bones */
+        float u = fminf(1.0f, d->hu / HAT_FALL), ease = u * u * (3.0f - 2.0f * u), rx, ry;
+        hat_rest(d->hkind, &rx, &ry);
+        float hx = fx + (rx - fx) * ease + 5.0f * sinf(u * 7.0f) * (1.0f - u), hy = (fy - 3.0f) + (ry - (fy - 3.0f)) * ease;
+        int flop = resting ? 1 : (((int)(u * 6.0f)) & 1 ? -1 : 1);   /* it rocks as it falls */
+        crawl_xmas_hat(cv, TS, CH, hx, hy + HAT_ROOM, w, h, flop, resting ? 0.0f : 0.6f * sinf(u * 11.4f), resting ? 0.0f : 1.0f, NULL);
+    }
+    return cv;
+}
+static void render_hat(Frame *f, const Draw *d, float left, float top, float size, float light, float fog) {
+    const uint8_t *cv = hat_canvas(d);
+    const int CH = TS + HAT_ROOM;
+    float es = size / TS;
+    int flip = (d->flags & DR_FLIPH) != 0;
+    for (int cy = 0; cy < CH; cy++)
+        for (int cx = 0; cx < TS; cx++) {
+            uint8_t c = cv[cy * TS + cx];
+            if (c == C_CLEAR) continue;
+            int tx = flip ? TS - 1 - cx : cx, ty = cy - HAT_ROOM;
+            int x0 = (int)ceilf(left + tx * es - 0.5f), x1 = (int)ceilf(left + (tx + 1) * es - 0.5f);
+            int y0 = (int)ceilf(top + ty * es - 0.5f), y1 = (int)ceilf(top + (ty + 1) * es - 0.5f);
+            if (x1 <= x0) x1 = x0 + 1;
+            if (y1 <= y0) y1 = y0 + 1;
+            for (int px = imax(0, x0); px < imin(W, x1); px++) {
+                if (d->depth >= zbuf[px]) continue;
+                for (int py = imax(0, y0); py < imin(H, y1); py++) f->pix[py * W + px] = fogged(tl_px(d->cold, shade(c, light, px, py)), fog, light, px, py);
+            }
+        }
+}
+
 static void render_eyes(Frame *f, const Draw *d, float left, float top, float size) {   /* a billboard's: its eyes through its box */
     const EyeAt *e = &crawl_eyes[d->spr];
     if (!e->n || d->alpha < 0.3f) return;
@@ -334,6 +409,10 @@ static void build_cat(void) {
                 }
                 cat_buf[y * CAT_W + x] = c;
             }
+    }
+    if (crawl_xmas) {                                              /* Christmas: her Santa hat, between her ears, pinned from her eyes */
+        EyeAt ce = { 2, { (int8_t)(crawl_cat_eye[0][0] + 1), (int8_t)(crawl_cat_eye[1][0] + 1) }, { (int8_t)crawl_cat_eye[0][1], (int8_t)crawl_cat_eye[1][1] } };
+        crawl_xmas_hat(cat_buf, CAT_W, CAT_H, (crawl_cat_ear[0][2] + crawl_cat_ear[1][0]) * 0.5f, crawl_cat_eye[0][1] - 11.0f, 9.0f, 12.0f, 1, 0.0f, 0.0f, &ce);
     }
 }
 
@@ -633,7 +712,7 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
     int n = 0;
     float rx = -dy, ry = dx;
     #define ADD(X, Y, Z, S, GH) do { float vx_ = (X) - G.px, vy_ = (Y) - G.py, dp_ = vx_ * dx + vy_ * dy; \
-        if (dp_ > 0.12f && dp_ < 24.0f && n < (int)(sizeof list / sizeof list[0])) list[n++] = (Draw){ X, Y, Z, dp_, S, (GH) > 0.0f ? (GH) : 1.0f, 0.0f, 1.0f, 0, 0, 0.0f, NULL, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, NULL, 0.0f, 0, 0, 0, 0, NULL }; } while (0)
+        if (dp_ > 0.12f && dp_ < 24.0f && n < (int)(sizeof list / sizeof list[0])) list[n++] = (Draw){ X, Y, Z, dp_, S, (GH) > 0.0f ? (GH) : 1.0f, 0.0f, 1.0f, 0, 0, 0.0f, NULL, 0, 0.0f, 0.0f, 0, 0, 0, 0, 0, NULL, 0.0f, 0, 0, 0, 0, NULL, 0, 0, 0.0f, 0.0f }; } while (0)
     for (int i = 0; i < G.ndecos; i++) {
         const Deco *dc = &G.decos[i];
         static const float FPS[4] = { 0.0f, 0.0f, 3.0f, 9.0f };    /* by frame count: candles flicker, fire roars */
@@ -655,6 +734,9 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
         ADD(dc->x + ox, dc->y + oy, zx, spr, 0);
         if (n > n0 && torn > 0.0f) list[n - 1].alpha = fmaxf(0.05f, 1.0f - torn / 3.0f);   /* growing back */
         if (n > n0 && tl_on && tl_light_spr(dc->spr)) list[n - 1].cold = tl_lut;   /* three left: its flame cold */
+        if (n > n0 && crawl_xmas && dc->hat && list[n - 1].depth > 0.5f) {   /* its fallen hat (not when you stand on the bones: the hat alone would show) */
+            list[n - 1].hat = 2; list[n - 1].hkind = dc->hat - 1; list[n - 1].hu = (float)G.t - dc->born + 0.75f;
+        }
         if (n > n0 && (dc->flags & (DF_FLIP | DF_FLOAT | DF_SINK | DF_LOOP))) {
             list[n - 1].flags = ((dc->flags & DF_FLIP) ? DR_FLIPV : 0) | ((dc->flags & DF_SINK) ? DR_CLIP : 0) | ((dc->flags & DF_LOOP) ? DR_GLITCH | DR_LOOPED : 0);
         }
@@ -738,6 +820,10 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
         if (G.ptheme == PT_SEVERANCE) d->flags |= DR_LIT;              /* nor here: everything is too clean */
         if (flipH) d->flags |= DR_FLIPH;
         if (waits) d->flags |= DR_EDGE;
+        if (crawl_xmas && hat_kind(m->type) && !statue) {          /* Christmas: its Santa hat */
+            if (m->state == MS_WALK && (crawl_eyes[s].n || is_back(s)) && !(d->flags & (DR_EYES | DR_IMPLODE))) { d->hat = 1; d->hkind = m->type; d->hb = hat_walk_b(s) ? 1.0f : -0.6f; }
+            else if (m->state == MS_DIE && m->sub != 77) { d->hat = 2; d->hkind = m->type; d->hu = m->t; }
+        }
         if (m->state == MS_WALK) d->flags |= m->c_flags;           /* the contract: what track C's attacks ask (C4) */
         if (m->boss == 1 + BOSS_KNIGHT && m->state == MS_WALK) {
             d->flags |= DR_SHINE;
@@ -1212,6 +1298,7 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
         int sp = SPR[it->type];
         if (it->type == IT_COMPASS) z = 0.16f + 0.04f * sinf(ph * 1.6f);   /* the merchant's, floating low over the floor */
         if (it->type == IT_COINS && ((int)(ph * 2.5f) & 1)) sp = SP_COINS_B;
+        if (crawl_xmas && it->type <= IT_CHEST) sp = sp == SP_COINS_B ? SP_PRESENT0B : SP_PRESENT0 + it->type;   /* Christmas: the gold as presents */
         if (it->type == IT_KEY) { sp = key_sprite(it->color, ph); z = 0.14f + 0.04f * sinf(ph * 2.5f); }
         int n0 = n;
         ADD(it->x, it->y, z, sp, 0);
@@ -1512,6 +1599,7 @@ static void render_sprites(Frame *f, float dx, float dy, float horizon) {
                     if (xs[j] >= 0 && xs[j] < W && ys[j] >= 0 && ys[j] < H && d->depth < zbuf[xs[j]]) f->pix[ys[j] * W + xs[j]] = abs(k) == arm && arm > 1 ? (uint8_t)(R_GOLD + 11) : (uint8_t)C_WHITE;
             }
         }
+        if (d->hat) render_hat(f, d, left, top, size, light, fog);   /* Christmas: a Santa hat, before the eyes */
         if (d->vap > 0.0f) render_vapour(f, d, left, top, size, fog_amount(d->x, d->y, 1.0f - expf(-d->depth * 0.28f)));
         if (d->eye) render_eyes(f, d, left, top, size);           /* its eyes, whatever the light (docs/InitialArtPass.md) */
         if (d->mflag) render_mflag(f, d, left, top, size);         /* a mouse carrying word: its mark (docs/PLAN-mice.md, M9) */

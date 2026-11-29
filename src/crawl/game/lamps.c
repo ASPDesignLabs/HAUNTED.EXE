@@ -83,7 +83,7 @@ static int ward_hang(int kind, int ax, int ay, int want) {
     WLamp *L = &WD.l[WD.n++];
     memset(L, 0, sizeof *L);
     L->kind = kind; L->cx = bx; L->cy = by; L->d = bk; L->deco = G.ndecos;
-    G.decos[G.ndecos++] = (Deco){ bx + 0.5f + DX[bk] * 0.40f, by + 0.5f + DY[bk] * 0.40f, 0.0f, SP_WLAMP0 + 3 * (crawl_set(G.level) & 3), 1, 0 };   /* no draw on the dice */
+    G.decos[G.ndecos++] = (Deco){ bx + 0.5f + DX[bk] * 0.40f, by + 0.5f + DY[bk] * 0.40f, 0.0f, SP_WLAMP0 + 3 * (crawl_set(G.level) & 3), 1, 0, 0.0f, 0 };   /* no draw on the dice */
     return 1;
 }
 static void ward_lights(void) {                                    /* a lit lamp's light, for the lightmap */

@@ -224,6 +224,7 @@ static int side_files(const char *list) {                         /* HOST_SIDE=f
     return 0;
 }
 int main(int argc, char **argv) {
+    if (!getenv("HVS_XMAS")) setenv("HVS_XMAS", "0", 1);       /* Christmas never by the calendar here (docs/PLAN-christmas.md) */
 #ifdef CRAWL_DEBUG
     if (argc >= 2 && !strcmp(argv[1], "combat")) { crawl_combat_sheet(stdout); return 0; }   /* the balance sheet (docs/PLAN-combat.md) */
     if (argc >= 4 && !strcmp(argv[1], "drawncheck")) {            /* drawncheck <export> <n>: the text read against DRAWN[n - 1] */

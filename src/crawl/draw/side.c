@@ -41,6 +41,29 @@ static void sd_draw_spr(Frame *f, int spr, int sx, int sy, int flip, int light, 
             if (n >= 2) sd_px(f, sx - TS / 4 + x, sy - TS / 2 + y, flash ? (uint8_t)C_WHITE : c, light);
         }
 }
+/* Christmas (docs/PLAN-christmas.md): a Santa hat on a skeleton or a charnel rat in a passage, pinned from its picture's eyes as in the
+ * crypt (render_hat), halved as the picture is; the small hat for the rat; the tail bouncing with its step */
+static void sd_draw_hat(Frame *f, int spr, int kind, int sx, int sy, int flip, int light, float bounce) {
+    enum { ROOM = 24, CH = TS + ROOM };
+    static uint8_t cv[TS * CH];
+    const EyeAt *e = &crawl_eyes[spr];
+    if (!e->n) return;
+    memset(cv, C_CLEAR, sizeof cv);
+    int rat = kind == MOB_RAT, flop = e->n == 2 ? 1 : -1;
+    float cx = e->n == 2 ? (e->x[0] + e->x[1]) * 0.5f + 0.5f : e->x[0] - (rat ? 4.0f : 3.5f);
+    if (rat) crawl_xmas_hat(cv, TS, CH, cx, e->y[0] - 4.0f + ROOM, 3.5f, 4.0f, flop, bounce, 0.0f, e);
+    else crawl_xmas_hat(cv, TS, CH, cx, e->y[0] - 3.0f + ROOM, kind == MOB_KNIGHT ? 5.0f : 5.5f, kind == MOB_KNIGHT ? 6.5f : 7.0f, flop, bounce, 0.0f, e);
+    for (int y = 0; y < CH / 2; y++)
+        for (int x = 0; x < TS / 2; x++) {
+            int n = 0; uint8_t c = C_CLEAR;
+            for (int k = 0; k < 4; k++) {
+                int px = x * 2 + (k & 1), py = y * 2 + (k >> 1);
+                uint8_t v = cv[py * TS + (flip ? TS - 1 - px : px)];
+                if (v != C_CLEAR) { n++; c = v; }
+            }
+            if (n >= 2) sd_px(f, sx - TS / 4 + x, sy - TS / 2 - ROOM / 2 + y, c, light);
+        }
+}
 static void sd_blob(Frame *f, float wx, float wy, float r, int ramp, int top) {
     int cx = (int)floorf(wx - SD.camx), cy = (int)floorf(wy - SD.camy), ri = (int)ceilf(r);
     for (int y = -ri; y <= ri; y++) for (int x = -ri; x <= ri; x++) {
@@ -459,6 +482,47 @@ static void sd_draw_power(Frame *f, int kind, int cx, int cy, float k) {
     for (int r = 0; r < 9; r++) for (int c = 0; c < 9; c++)
         if (ICON[kind][r][c] == '#') sd_px(f, cx - 4 + c, cy - 4 + r, (uint8_t)(RAMP[kind] + 13 + ((r + c) & 1) * 2), 31);
 }
+/* Christmas's snow (docs/PLAN-christmas.md; the owner's approved sheet, media/sheets/christmas/snow_draft1.png): flakes falling at three
+ * depths, drawn each frame, not baked, each column looping every 96 pixels; and a box of the back wall broken away, raggedly, onto a
+ * night sky (full bright: no torch darkens it) with a few stars. A passage's SNOW lines, in any month. */
+static void sd_snow(Frame *f, const SdThing *t, int camx, int camy) {
+    static const struct { float speed, sway; int count, big; } DEP[3] = { { 9.0f, 0.6f, 10, 0 }, { 16.0f, 1.2f, 6, 0 }, { 26.0f, 2.2f, 3, 1 } };
+    static const int BAYER4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+    int sky = t->a == 1, X0 = t->x * SD_TILE, Y0 = t->y * SD_TILE, X1 = X0 + t->w * SD_TILE - 1, Y1 = Y0 + t->h * SD_TILE - 1;
+    if (X1 - camx < 0 || Y1 - camy < 0 || X0 - camx >= W || Y0 - camy >= SD_VIEW_H) return;
+    if (sky)
+        for (int wy = imax(Y0, camy); wy <= imin(Y1, camy + SD_VIEW_H - 1); wy++)
+            for (int wx = imax(X0, camx); wx <= imin(X1, camx + W - 1); wx++) {
+                int edge = imin(imin(wx - X0, X1 - wx), imin(wy - Y0, Y1 - wy));
+                int teeth = 1 + (int)(hash2(wx / 3, wy / 3) % 4u);
+                if (edge < teeth - 1) continue;
+                if (edge == teeth - 1) { sd_px(f, wx - camx, wy - camy, (uint8_t)(R_STONE + 3), 14); continue; }   /* the broken edge, in shadow */
+                float g = (float)(wy - Y0) / (float)(Y1 - Y0 + 1);
+                int b = BAYER4[wy & 3][wx & 3];
+                uint8_t c = b < (int)(g * 9.0f) ? (uint8_t)R_GLOW : b < 4 + (int)(g * 8.0f) ? (uint8_t)(R_STONE + 1) : (uint8_t)(R_CEIL + 1);
+                if (hash2(wx, wy * 7 + 77) % 97u == 0) c = (uint8_t)(R_GLOW + 11);   /* a star */
+                f->pix[(wy - camy) * W + (wx - camx)] = c;
+            }
+    for (int d = 0; d < 3; d++)
+        for (int cx = X0 / STS - 1; cx <= X1 / STS + 1; cx++)
+            for (int k = 0; k < DEP[d].count; k++) {
+                uint32_t h = hash2(cx * 3 + d, k * 31 + 7);
+                float fx = (float)(cx * STS + (int)(h % STS)), ph = (float)((h >> 8) % 1000) / 1000.0f, period = 96.0f;
+                float fy = fmodf(ph * period + SD.t * DEP[d].speed, period);
+                for (int rep = (int)floorf(((float)Y0 - fy) / period) - 1; rep <= (int)ceilf(((float)Y1 - fy) / period) + 1; rep++) {
+                    float y = fy + (float)rep * period, x = fx + DEP[d].sway * sinf(y * 0.09f + (float)(h % 7) + SD.t * 1.3f);
+                    int ix = (int)lroundf(x), iy = (int)lroundf(y);
+                    for (int p = 0; p < (DEP[d].big ? 5 : 1); p++) {
+                        int px = ix + (p == 1) - (p == 2), py = iy + (p == 3) - (p == 4);
+                        int e = imin(imin(px - X0, X1 - px), imin(py - Y0, Y1 - py));
+                        if (e < (sky ? 4 : 0)) continue;
+                        uint8_t c = sky ? (d == 0 ? (uint8_t)(R_GLOW + 9) : p == 0 ? (uint8_t)C_WHITE : (uint8_t)(R_GLOW + 12))
+                                        : (uint8_t)(R_GHOST + (d == 0 ? 12 : p == 0 ? 15 : 13));
+                        sd_px(f, px - camx, py - camy, c, d == 0 ? 20 : 26);
+                    }
+                }
+            }
+}
 /* ---- the panels (2j, the owner, 28 November): the crypt's bar is not drawn in a passage; nothing is boxed, all of it floats over the
  * play, each word with a shadow and each picture with a dark edge round it, so it reads on any wall. Top left, the caster: the class over a
  * portrait (the passage's own figure, doubled), its lives, spell and gold beside it, and under it health (red, what was just lost a
@@ -626,6 +690,7 @@ static void sd_render(Frame *f) {
         if (t->kind == SDT_TORCH) sd_light(x, y - 4.0f, 96.0f, 9.0f * flick);
         else if (t->kind == SDT_DOOR) sd_light(x, y, 54.0f, (t->flags & SDF_GOAL) ? 8.0f : 5.0f);
         else if (t->kind == SDT_LIFE && !SD.taken[i]) sd_light(x, y, 30.0f, 4.0f);
+        else if (t->kind == SDT_TREE && crawl_xmas) sd_light(x, y - 12.0f, 84.0f, 7.0f * flick);   /* Christmas: a tree's candles */
     }
     sd_light(SD.x, SD.y - 14.0f, 64.0f, 4.0f);
     for (int i = 0; i < SD_SHOTS; i++)                             /* spells, and the dead's fire, light their way */
@@ -650,6 +715,7 @@ static void sd_render(Frame *f) {
             int b = sd_cut_at(tx, ty) ? sd_cut_back(tx, ty) : sd_back_tile(tx, ty);
             if (b >= 0) sd_draw_tile(f, side_tile[b], tx * SD_TILE - camx, ty * SD_TILE - camy, 8, 0.7f, 0);
         }
+    for (int i = 0; i < L->nth; i++) if (L->th[i].kind == SDT_SNOW) sd_snow(f, &L->th[i], camx, camy);   /* Christmas's snow: behind all that stands */
     /* what stands on the back wall: doorways, torches, levers */
     for (int i = 0; i < L->nth; i++) {
         const SdThing *t = &L->th[i];
@@ -661,7 +727,21 @@ static void sd_render(Frame *f) {
             sd_draw_tile(f, side_tile[goal ? ST_GOAL_B : ST_DOOR_B], sx, sy, 20, 1.0f, 0);
             break;
         }
-        case SDT_TORCH: sd_draw_tile(f, side_tile[ST_TORCH0 + (int)(SD.t * 9.0f + (float)i) % 3], sx, sy, 24, 0.0f, 0); break;
+        case SDT_TORCH: {
+            int fr = (int)(SD.t * 9.0f + (float)i) % 3;
+            sd_draw_tile(f, crawl_xmas ? side_wreath[XMAS_KIND(t->x, t->y)][fr] : side_tile[ST_TORCH0 + fr], sx, sy, 24, 0.0f, 0);   /* Christmas: a wreath */
+            break;
+        }
+        case SDT_TREE:                                             /* Christmas: a tree, its foot on the tile's foot; dressing only */
+            if (crawl_xmas) {
+                const uint8_t *tr = side_tree[t->a][((int)(SD.t * 3.0f) + i) & 1];
+                int ox = sx + 8 - SDTREE_W / 2, oy = sy + SD_TILE - SDTREE_H;
+                for (int y = 0; y < SDTREE_H; y++) for (int x = 0; x < SDTREE_W; x++) {
+                    uint8_t c = tr[y * SDTREE_W + x];
+                    if (c != C_CLEAR) sd_px(f, ox + x, oy + y, c, sd_lit(SD.camx + (float)(ox + x), SD.camy + (float)(oy + y), 16, 1.0f));
+                }
+            }
+            break;
         case SDT_SWITCH:
             sd_draw_tile(f, side_tile[SD.thrown[i] ? ST_SWITCH1 : ST_SWITCH0], sx, sy, 18, 1.0f, 0);
             if (t->f[0] > 0.0f) {                                  /* a timed one: its dial, a ring of marks going out as it runs */
@@ -708,7 +788,15 @@ static void sd_render(Frame *f) {
                 break;
             default: break;
             }
-            if (t >= 0) sd_draw_tile(f, side_tile[t], tx * SD_TILE - camx, ty * SD_TILE - camy, ch == '~' ? 20 : 17, 1.0f, 0);
+            if (t >= 0) {
+                const uint8_t *pic = side_tile[t];
+                if (crawl_xmas) {                                      /* Christmas: snow on the tops and the ledges, the icicles moved about */
+                    if (t == ST_STONE_TOP) pic = side_snow[SN_STONE + (int)(h % 3)];
+                    else if (t == ST_BRICK_TOP) pic = side_snow[SN_BRICK + (int)(h % 3)];
+                    else if (t == ST_LEDGE) pic = side_snow[SN_LEDGE];
+                }
+                sd_draw_tile(f, pic, tx * SD_TILE - camx, ty * SD_TILE - camy, ch == '~' ? 20 : 17, 1.0f, 0);
+            }
         }
     /* the flows, as high as they have risen */
     for (int i = 0; i < L->nth; i++) {
@@ -768,7 +856,8 @@ static void sd_render(Frame *f) {
         case SDT_POWER: sd_draw_power(f, t->a, sx + 8, sy + 8 - bob, 1.0f); break;
         case SDT_GOLD: {
             static const int SPR[] = { SP_COINS_A, SP_CHALICE, SP_GEMS, SP_CROWN, SP_CHEST };
-            sd_draw_spr(f, SPR[clampi(t->a, 0, 4)], sx + 8, sy + 16, 0, 24, 0);   /* its foot on the tile's foot (it was drawn a tile low) */
+            int g = clampi(t->a, 0, 4);
+            sd_draw_spr(f, crawl_xmas ? SP_PRESENT0 + g : SPR[g], sx + 8, sy + 16, 0, 24, 0);   /* its foot on the tile's foot (it was drawn a tile low); Christmas: presents */
             break;
         }
         default: break;
@@ -782,7 +871,7 @@ static void sd_render(Frame *f) {
         verm_pose(v, &tile, &rot, &flip, &ox, &oy);
         int light = sd_lit((float)(ox + 8), (float)(oy + 8), 18, 1.0f);
         for (int w = 0; w < STS; w++) for (int u = 0; u < STS; u++) {
-            uint8_t c = side_tile[tile][w * STS + u];
+            uint8_t c = crawl_xmas && (tile == ST_RAT0 || tile == ST_RAT1) ? side_rathat[tile - ST_RAT0][w * STS + u] : side_tile[tile][w * STS + u];   /* Christmas: its hat */
             if (c == C_CLEAR) continue;
             int x, y; verm_map(rot, flip, u, w, &x, &y);
             sd_px(f, ox + x - camx, oy + y - camy + (v->state == 2 ? (int)(v->die_t * 10.0f) : 0), c, light);
@@ -804,6 +893,10 @@ static void sd_render(Frame *f) {
             continue;
         }
         sd_draw_spr(f, sd_mob_spr(m), (int)m->x - camx, (int)m->y - camy + sink, m->face < 0, light, m->hurt_t > 0.1f || warn);
+        if (crawl_xmas && m->state != SDM_DIE && (m->kind == MOB_SKEL || m->kind == MOB_SHIELD || m->kind == MOB_KNIGHT || m->kind == MOB_RAT)) {   /* Christmas: its hat */
+            int sp = sd_mob_spr(m);
+            sd_draw_hat(f, sp, m->kind, (int)m->x - camx, (int)m->y - camy, m->face < 0, light, sp == KINDS[m->kind].side2 ? 1.0f : -0.6f);
+        }
         if (m->state == SDM_DIE) continue;
         if (m->act == SA_WIND && m->next == SA_THROW) {
             int hx = (int)m->x + m->face * 3 - camx, hy = (int)sd_mob_top(m) + 2 - camy;

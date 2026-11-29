@@ -303,6 +303,21 @@ you, none blocks a way, none is counted, and none is saved: they are set dressin
 When only three of a level's dead remain to be put down, every torch, lamp and chandelier turns a cold, pale ghost-light and breathes slowly,
 brighter and dimmer. It is only the picture: the dead see by the same light as before.
 
+### CATACOMB: Christmas
+
+Through December, by the computer's clock, the crypt keeps Christmas: an accent, not a new game. Every wall torch is a wreath with a candle
+in its middle and the same light (holly; yew and finger bones with a little skull; iron and pine; frost and bone beads, at random sconce by
+sconce). The gold lies as presents, a pile for each rank, in the crypt's papers and ties: coffins, a reliquary under a lead roof, chains with
+a gold padlock, black lace, wax seals pressed with a skull. The skeletons, their guards and the knights wear Santa hats, pinned where their
+eyes are; struck down, a skeleton's hat floats after it, its tail flying, and stays on the bones. The merchant wears one, and the rats in
+the side passages little ones. Two candlelit trees stand in each level's rooms, solid, never in a way (the Ossuary Fir on its heap of
+skulls, the Mourning Yew in its reliquary); none in the shop, a pocket or a boss's level. In the passages the blocks and ledges are snowed.
+
+The title screen's HELP has a second row, CHRISTMAS IN THE CRYPT: IN DECEMBER (the default), ALWAYS or NEVER, kept with the other
+settings. In the World Editor a drawn level can have trees laid by hand (two more lights; they stand only at Christmas, as many as wanted),
+and a side passage falling snow, over its back wall or through it onto a night sky, in any month, and trees of its own. The plan, and the
+sheets the author approved, are in `docs/PLAN-christmas.md` and `media/sheets/christmas/`.
+
 ### CATACOMB: the dead in the side passages
 
 The side passages behind crypt doorways (a small platformer, with lives of their own) are not in the released levels yet, but the browser
@@ -1494,6 +1509,19 @@ controller's motors as `RUMBLE` lines.
 The Windows build honours `HVS_NOGL=1` (force the GDI path) and `HVS_DUMP=file.ppm` (write one frame and exit).
 
 ## What has been verified
+
+**New in 1.0.0b21.14** (Christmas in the crypt). Nobody has played it by hand. All of it is tested in the harness only: not run under Wine,
+and the Windows and browser builds compiled and smoke-tested by GitHub Actions and by nothing else.
+
+* **The pictures**: each of the approved sheets (the trees, the hats, the wreaths, the presents, the snow) drawn again from the game's own
+  code, the same to the pixel.
+* **Christmas off**: the dream's log the build before's, line for line (seeds 3 and 11, 600 seconds).
+* **Christmas on**: the dream's log the same but for the line saying so and the average picture level (16.8% for 16.9%: the wreaths are a
+  little darker than flames), until the trees: they are solid, two a level, laid last on no dice. At the author's word the testing was kept
+  light, so the balance was not weighed on eight seeds: two seeds for 3,000 seconds, with a stricter placement than the release's (fewer
+  trees), reached levels 10 and 10 on against 10 and 9 off, with 4 and 4 deaths against 3 and 2, which two seeds cannot tell from chance.
+* Frames of each in the crypt and the passages; the HELP row through its three choices; clean under AddressSanitizer and UBSan with it on,
+  in the crypt and in a passage; a frame costs 2.4 ms for 2.1 with it on (the bench). A falling hat was seen only far off.
 
 **New in 1.0.0b21.13** (the side passages: the first in the crypt, their own panels, slopes, spikes, small things that move, the builder's
 kit). Nobody has played it by hand. All of it is tested in the harness only: not run under Wine, and the Windows build compiled and

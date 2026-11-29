@@ -27,7 +27,15 @@ static int tl_ramp(void) {
 #endif
     return k;
 }
-static int tl_torch_tex(int t) { return (t >= T_TORCH0 && t <= T_TORCH2) || (t >= T_FEAT + F1_TORCH && t < T_FEAT + F1_TORCH + 3) || (t >= T_UNLIT && t <= T_UNLIT_LAST); }
+static int tl_torch_tex(int t) { return (t >= T_TORCH0 && t <= T_TORCH2) || (t >= T_FEAT + F1_TORCH && t < T_FEAT + F1_TORCH + 3) || (t >= T_UNLIT && t <= T_UNLIT_LAST)
+                                     || (t >= T_WREATH && t <= T_WREATH_LAST); }   /* Christmas's wreaths burn cold too */
+static int xmas_over(int over, int mx, int my) {                  /* Christmas (docs/PLAN-christmas.md): a torch's picture as its wreath */
+    if (!crawl_xmas || over < 0) return over;
+    int k = XMAS_KIND(mx, my);
+    if (over >= T_FEAT + F1_TORCH && over < T_FEAT + F1_TORCH + 3) return T_WREATH + k * 3 + (over - T_FEAT - F1_TORCH);
+    if (over >= T_UNLIT && over <= T_UNLIT_LAST) return T_WREATH_UL + k * 4 + (over - T_UNLIT);
+    return over;
+}
 static int tl_light_spr(int s) {                                   /* a light prop's picture (gen_level.c) */
     return s == SP_CHANDELIER_A || s == SP_LANTERN_A || s == SP_CANDLESTAND_A || s == SP_BRAZIER_A || s == SP_MINELAMP_A || s == SP_CRYSTAL_A
         || s == SP_FIREPIT_A || s == SP_MAGMA_A || s == SP_TOTEM_A || s == SP_CORONA0 || s == SP_SANCT0 || s == SP_BONELAB0 || s == SP_CAGE0;

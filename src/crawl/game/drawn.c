@@ -544,6 +544,7 @@ static int drawn_torches(void) {
 /* the owner's lights (docs/PLAN-lights.md), after the dressing (whose own light props gen_dress has taken off) and its clearing: each
  * laid by the generator's own hand for its style, footprint and all, the four new hanging lights by theirs (gen_level.c). Their dice are given back, so what follows on the drawing's seed lies as it would. A standing one on a lane, or where
  * the drawing sets a thing down, is not solid (its picture and light, the cell still floor): it never shuts a way. */
+static void xmas_tree(int x, int y, int kind);                    /* Christmas's (christmas.c) */
 static int drawn_lights(void) { return g_drawn ? drawn()->nlight : 0; }
 static void drawn_lay_lights(void) {
     const Drawn *D = drawn();
@@ -555,7 +556,8 @@ static void drawn_lay_lights(void) {
         const DrawnLight *L = &D->light[i];
         int x = D->ox + L->x, y = D->oy + L->y, st = L->style;
         if (x < 1 || y < 1 || x >= MAPN - 1 || y >= MAPN - 1 || st < 0 || st >= NDL) continue;
-        int hang = st == DL_CHANDELIER || st == DL_LANTERN || st >= DL_CORONA, k0 = G.map[y][x].kind;
+        if ((st == DL_XTREE_OSSUARY || st == DL_XTREE_YEW) && !crawl_xmas) continue;   /* Christmas's trees: only while it is on (no dice either way) */
+        int hang = st == DL_CHANDELIER || st == DL_LANTERN || (st >= DL_CORONA && st <= DL_CAGE), k0 = G.map[y][x].kind;
         if (k0 == K_WALL || (!hang && k0 == K_DOOR)) {           /* (a hanging one may hang over the dressing, or a doorway) */
 #ifdef CRAWL_DEBUG
             fprintf(stderr, "DRAWN level %d: light %d (style %d) at (%d,%d) has no floor to %s\n", G.level, i, st, L->x, L->y, hang ? "hang over" : "stand on");
@@ -572,6 +574,7 @@ static void drawn_lay_lights(void) {
         case DL_SANCTUARY: sanctuary(x, y); break;
         case DL_BONES: bonelabrum(x, y); break;
         case DL_CAGE: cage_lantern(x, y); break;
+        case DL_XTREE_OSSUARY: case DL_XTREE_YEW: xmas_tree(x, y, st - DL_XTREE_OSSUARY); break;
         case DL_CANDLESTAND: candlestand(x, y); break;
         case DL_BRAZIER: brazier(x, y); break;
         case DL_MINELAMP: minelamp(x, y); break;

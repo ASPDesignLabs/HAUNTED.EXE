@@ -56,6 +56,8 @@ const ICON = {
 };
 ['#e9c24c', '#c9ccd4', '#d2473b'].forEach((c, k) => { ICON['key' + k] = icon(g => { g.fillStyle = c; g.beginPath(); g.arc(5, 8, 3.5, 0, 7); g.fill(); g.fillRect(8, 7, 7, 2); g.fillRect(12, 9, 2, 3); g.fillStyle = '#17141b'; g.beginPath(); g.arc(5, 8, 1.5, 0, 7); g.fill(); }); });
 /* 26 November: the ledge laid by a trigger, and the three powerups (placeholders, as the game's sd_draw_power) */
+ICON.snow = icon(g => { g.fillStyle = '#1b2a48'; g.fillRect(1, 1, 14, 14); g.fillStyle = '#e8f4ff'; [[3, 3], [9, 2], [6, 7], [12, 8], [4, 12], [10, 13]].forEach(([x, y]) => g.fillRect(x, y, 2, 2)); });
+ICON.tree = icon(g => { g.fillStyle = '#2f5a2a'; g.beginPath(); g.moveTo(8, 1); g.lineTo(14, 13); g.lineTo(2, 13); g.closePath(); g.fill(); g.fillStyle = '#e2d3a8'; g.fillRect(6, 13, 4, 3); g.fillStyle = '#ffd34d'; [[8, 3], [5, 10], [11, 10], [8, 7]].forEach(([x, y]) => g.fillRect(x, y, 1, 2)); });
 ICON.ledge = icon(g => { g.fillStyle = '#8a8f99'; g.fillRect(0, 6, 16, 3); g.fillStyle = '#c4c8d0'; g.fillRect(0, 6, 16, 1); g.fillStyle = '#4a4e56'; g.fillRect(2, 9, 2, 2); g.fillRect(12, 9, 2, 2); });
 ICON.power_RAPID = icon(g => { g.fillStyle = '#3a6fb0'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill(); g.fillStyle = '#c8f6ff'; g.beginPath(); g.moveTo(9, 2); g.lineTo(4, 9); g.lineTo(8, 9); g.lineTo(7, 14); g.lineTo(12, 7); g.lineTo(8, 7); g.closePath(); g.fill(); });
 ICON.power_MIGHT = icon(g => { g.fillStyle = '#9c2a22'; g.beginPath(); g.arc(8, 8, 7, 0, 7); g.fill(); g.fillStyle = '#ffd34d'; g.fillRect(7, 3, 2, 8); g.fillRect(5, 9, 6, 2); g.fillRect(7, 11, 2, 3); });
@@ -93,7 +95,7 @@ const PROTO = {
   fall: { k: 'fall', delay: SC.FALL_DELAY, back: SC.FALL_BACK }, flow: { k: 'flow', w: 4, h: 1, on: 3, off: 5, at: 0 },
   torch: { k: 'torch' }, mob: { k: 'mob', kind: 'ANY', rank: -1 }, life: { k: 'life' }, switch: { k: 'switch', thing: -1, toggle: false, timer: 0 }, tswitch: { k: 'switch', thing: -1, toggle: false, timer: 8 },
   ledge: { k: 'ledge', w: 3, stopped: true }, power: { k: 'power', kind: 'RAPID', secs: 10 },
-  gate: { k: 'gate', w: 1, h: 2, open: false }, plate: { k: 'plate' }, zone: { k: 'zone', w: 2, h: 2 },
+  gate: { k: 'gate', w: 1, h: 2, open: false }, plate: { k: 'plate' }, zone: { k: 'zone', w: 2, h: 2 }, snow: { k: 'snow', w: 4, h: 4, sky: false }, snowsky: { k: 'snow', w: 4, h: 3, sky: true }, tree: { k: 'tree', yew: false }, treeyew: { k: 'tree', yew: true },
   current: { k: 'current', w: 4, h: 1, dx: 1, dy: 0, speed: 3 }, pcurrent: { k: 'current', w: 4, h: 1, dx: 1, dy: 0, speed: 3, poison: true },
   chain: { k: 'chain', h: 5 }, spring: { k: 'spring' }, crack: { k: 'crack', w: 1, h: 3 }, stoneA: { k: 'stone', w: 1, h: 3, set: 'A' }, stoneB: { k: 'stone', w: 3, h: 1, set: 'B' },
   bell: { k: 'bell', clock: 0 }, ghost: { k: 'ghost', w: 3, h: 1, on: 2.5, off: 1.5, at: 0 }, press: { k: 'press', w: 2, h: 5, clock: 3, at: 0 }, tomb: { k: 'tomb' },
@@ -184,6 +186,10 @@ function build() {
   tb('sdWays', 'Falling block', ICON.fall, { kind: 'thing', p: 'fall' }, 'It shakes when stood on, falls, and comes back.');
   tb('sdWays', 'Poison flow', ICON.flow, { kind: 'thing', p: 'flow' }, 'A box the poison fills and drains on a clock. Click its top left tile.');
   tb('sdWays', 'Torch', ICON.torch, { kind: 'thing', p: 'torch' }, 'A light on the back wall.');
+  tb('sdWays', 'Falling snow', ICON.snow, { kind: 'thing', p: 'snow' }, 'Snow falling over the back wall in a box, in any month. Its size is in CHOSEN.');
+  tb('sdWays', 'Snow from an open sky', ICON.snow, { kind: 'thing', p: 'snowsky' }, 'The back wall broken away onto a night sky in a box, snow coming through, in any month.');
+  tb('sdWays', 'Christmas tree: Ossuary Fir', ICON.tree, { kind: 'thing', p: 'tree' }, 'A tree on the back wall, its foot on the tile\'s foot, candlelit: only while Christmas is on. Never in the way.');
+  tb('sdWays', 'Christmas tree: Mourning Yew', ICON.tree, { kind: 'thing', p: 'treeyew' }, 'A tree on the back wall, its foot on the tile\'s foot, candlelit: only while Christmas is on. Never in the way.');
   tb('sdThings', 'Creature', ICON.mob, { kind: 'thing', p: 'mob' }, "One of the dead: the run's own unless you name it.");
   SC.GOLD.forEach(it => tb('sdThings', GOLD_NAMES[it], ICON.gold, { kind: 'thing', p: 'gold', it }, 'Gold, as the crypt\'s.'));
   [0, 2, 1].forEach(c => tb('sdThings', SC.KEYS[c] + ' key', ICON['key' + c], { kind: 'thing', p: 'key', c }, 'The crypt\'s own key: it opens that colour\'s doors there.'));
@@ -244,7 +250,7 @@ function bounds(t) {                              /* the tiles a thing covers: x
   switch (t.k) {
   case 'door': return [t.x, t.y - 1, 1, 2];
   case 'plat': case 'ledge': case 'belt': return [t.x, t.y, t.w, 1];
-  case 'flow': case 'gate': case 'zone': case 'current': case 'crack': case 'stone': case 'ghost': case 'press': return [t.x, t.y, t.w, t.h];
+  case 'flow': case 'gate': case 'zone': case 'current': case 'crack': case 'stone': case 'ghost': case 'press': case 'snow': return [t.x, t.y, t.w, t.h];
   case 'chain': return [t.x, t.y, 1, t.h];
   case 'tomb': return [t.x, t.y, 2, 1];
   default: return [t.x, t.y, 1, 1];
@@ -287,6 +293,10 @@ function draw() {
       g.moveTo(cx - t.dx * L, cy - t.dy * L); g.lineTo(cx + t.dx * L, cy + t.dy * L); g.stroke();
       g.fillStyle = g.strokeStyle; g.fillRect(cx + t.dx * L - 3, cy + t.dy * L - 3, 6, 6);
       if (t.stopped) { g.fillStyle = '#d8d0bd'; g.font = Math.max(10, z * 0.45) + 'px VT323, monospace'; g.fillText('OFF', x + 3, y + z * 0.6); }
+    } else if (t.k === 'snow') {
+      g.fillStyle = t.sky ? 'rgba(20,36,80,0.55)' : 'rgba(200,225,255,0.12)'; g.fillRect(x, y, t.w * z, t.h * z);
+      g.fillStyle = '#e8f4ff'; for (let j = 0; j < t.w * t.h * 3; j++) { const u = (j * 37 % 97) / 97, v = (j * 61 % 89) / 89; g.fillRect(x + u * t.w * z, y + v * t.h * z, 2, 2); }
+      g.setLineDash([2, 3]); g.strokeStyle = '#c8e6ff'; g.lineWidth = 1; g.strokeRect(x + 1, y + 1, t.w * z - 2, t.h * z - 2); g.setLineDash([]);
     } else if (t.k === 'zone') {
       g.setLineDash([5, 3]); g.strokeStyle = '#c79bf0'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, t.w * z - 2, t.h * z - 2); g.setLineDash([]);
     } else if (t.k === 'gate') {
@@ -312,7 +322,7 @@ function draw() {
   });
   m.things.forEach(t => {
     const [bx, by, bw, bh] = bounds(t);
-    if (['flow', 'current', 'zone', 'gate', 'haz'].includes(t.k)) return;
+    if (['flow', 'current', 'zone', 'gate', 'haz', 'snow'].includes(t.k)) return;
     if (t.k === 'door') {
       g.drawImage(t.goal ? ICON.goal : ICON.door, bx * z, by * z, z, 2 * z);
       g.fillStyle = t.goal ? '#e9c24c' : '#d8d0bd'; g.font = Math.max(10, z * 0.55) + 'px Silkscreen, monospace'; g.fillText(String(t.link), bx * z + 2, by * z + z * 0.6);
@@ -394,7 +404,7 @@ function drawKit(t, z) {                           /* the builder's kit, as it s
 function cell(e) { const r = cv.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / T.zoom), Math.floor((e.clientY - r.top) / T.zoom)]; }
 const inMap = (x, y) => x >= 0 && y >= 0 && x < T.map.w && y < T.map.h;
 function hit(x, y) {                               /* the thing on top at a tile: the last drawn first */
-  for (let i = T.map.things.length - 1; i >= 0; i--) { const t = T.map.things[i], [bx, by, bw, bh] = bounds(t); if (x >= bx && y >= by && x < bx + bw && y < by + bh && !['flow', 'current', 'zone'].includes(t.k)) return t; }
+  for (let i = T.map.things.length - 1; i >= 0; i--) { const t = T.map.things[i], [bx, by, bw, bh] = bounds(t); if (x >= bx && y >= by && x < bx + bw && y < by + bh && !['flow', 'current', 'zone', 'snow'].includes(t.k)) return t; }
   for (let i = T.map.things.length - 1; i >= 0; i--) { const t = T.map.things[i], [bx, by, bw, bh] = bounds(t); if (x >= bx && y >= by && x < bx + bw && y < by + bh) return t; }
   return null;
 }
@@ -456,7 +466,7 @@ function down(e) {
     if (proto.k === 'door') { const used = new Set(T.map.things.filter(t => t.k === 'door').map(t => t.link)); let l = proto.goal ? proto.link : 0; while (used.has(l) && l < 15) l++; proto.link = l; }
     if (proto.k === 'flow') { proto.w = Math.min(proto.w, T.map.w - x); proto.h = Math.min(proto.h, T.map.h - y); }
     if (proto.k === 'plat' || proto.k === 'ledge') proto.w = Math.min(proto.w, T.map.w - x);
-    if (['gate', 'zone', 'current', 'crack', 'stone', 'ghost', 'press'].includes(proto.k)) { proto.w = Math.min(proto.w, T.map.w - x); proto.h = Math.min(proto.h, T.map.h - y); }
+    if (['gate', 'zone', 'current', 'crack', 'stone', 'ghost', 'press', 'snow'].includes(proto.k)) { proto.w = Math.min(proto.w, T.map.w - x); proto.h = Math.min(proto.h, T.map.h - y); }
     if (proto.k === 'belt') proto.w = Math.min(proto.w, T.map.w - x);
     if (proto.k === 'chain') proto.h = Math.min(proto.h, T.map.h - y);
     if (proto.k === 'tomb' && x + 2 > T.map.w) { E.toast('A SARCOPHAGUS IS TWO TILES WIDE'); return; }
@@ -622,6 +632,11 @@ function paneThing(t) {
       <div class="field"><label for="tSpd">Speed</label>${numIn('tSpd', t.speed, 0.1, 20, 0.1)}</div>
       <p class="note">Tiles a second. It is floor: lay it in the floor's row. ${esc(SC.KIT_SAYS.belt)}</p>`; break;
   case 'torch': h += '<p class="note">Light on the back wall, and on all about it.</p>'; break;
+  case 'snow': h += `<div class="row"><label>Across</label>${numIn('tFw', t.w, 1, T.map.w)}<label>Down</label>${numIn('tFh', t.h, 1, T.map.h)}</div>
+      <div class="row"><label><input type="checkbox" id="tSky"${t.sky ? ' checked' : ''}> The wall broken away onto a night sky</label></div>
+      <p class="note">Snow falling in the box, behind all that stands; in any month, Christmas or not. Click inside it with the tool off to choose it again.</p>`; break;
+  case 'tree': h += `<div class="row"><label><input type="checkbox" id="tYew"${t.yew ? ' checked' : ''}> The Mourning Yew (else the Ossuary Fir)</label></div>
+      <p class="note">A Christmas tree on the back wall, its candles lighting all about it; only while Christmas is on. Never in the way.</p>`; break;
   case 'gate': h += `<div class="row"><label>Across</label>${numIn('tFw', t.w, 1, T.map.w)}<label>Down</label>${numIn('tFh', t.h, 1, T.map.h)}</div>
       <div class="row"><label><input type="checkbox" id="tOpen"${t.open ? ' checked' : ''}> Open at the start</label></div>
       <p class="note">Iron bars across the box, solid while shut; they rise from the foot as it opens. A trigger's ON opens it, OFF shuts it. Something loose rests on the bars.</p>`; break;
@@ -782,7 +797,7 @@ function wireThing(t) {
   on('tRank', 'change', e => change(() => { t.rank = e.target.value === '-1' ? -1 : e.target.value; }));
   on('tIt', 'change', e => change(() => { t.it = e.target.value; })); n('tC', v => { t.c = v; });
   n('tTh', v => { t.thing = Math.max(-1, Math.min(SC.LIM.evThings - 1, v | 0)); }); on('tTog', 'change', e => change(() => { t.toggle = e.target.checked; }));
-  n('tTimer', v => { t.timer = Math.max(0, Math.min(120, v)); }); on('tPw', 'change', e => change(() => { t.kind = e.target.value; })); n('tSecs', v => { t.secs = Math.max(0.5, Math.min(120, v)); });
+  n('tTimer', v => { t.timer = Math.max(0, Math.min(120, v)); }); on('tPw', 'change', e => change(() => { t.kind = e.target.value; })); on('tSky', 'change', e => change(() => { t.sky = e.target.checked; })); on('tYew', 'change', e => change(() => { t.yew = e.target.checked; })); n('tSecs', v => { t.secs = Math.max(0.5, Math.min(120, v)); });
   on('tOpen', 'change', e => change(() => { t.open = e.target.checked; }));
   on('tPois', 'change', e => change(() => { t.poison = e.target.checked; }));
   on('tStop', 'change', e => change(() => { t.stopped = e.target.checked; }));

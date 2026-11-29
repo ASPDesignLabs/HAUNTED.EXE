@@ -364,3 +364,8 @@ wrong or untried, and the numbers from each round of the dream's runs. Add to it
   later; a ware at levels 2 to 4 costs 300 to 1,700. A person gathers less than the dream, which takes nearly everything, and loses
   all of it at a death along with the compass, so the price will be felt more by hand than here. It is the owner's number; if it is
   too steep the knob is `COMPASS_PRICE` in `src/crawl/game/wisps.c`.
+- Christmas's trees (docs/PLAN-christmas.md, step 3 part 2) are solid, so with Christmas on (December by the clock, or HELP) the crypt
+  plays a little differently: two trees a level, each in the open with floor all round, laid last on no dice. At the owner's word the
+  testing was kept light, so the balance was **not** weighed on eight seeds: two seeds for 3,000 s each (with an earlier, stricter
+  placement that laid fewer trees) reached levels 10 and 10 off against 10 and 9 on, with 3 and 2 deaths off against 4 and 4 on, which
+  is within the noise of two seeds. With Christmas off nothing moves: the dream's log is the build before's, line for line.

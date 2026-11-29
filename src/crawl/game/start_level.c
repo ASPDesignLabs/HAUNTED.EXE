@@ -127,6 +127,7 @@ static void start_level(void) {
     mice_level();                                                  /* the mice and their holes, on their own dice (docs/PLAN-mice.md) */
     skit_level();                                                  /* and the spiders on the walls, on theirs */
     life_level();                                                  /* and the crypt's small life, on theirs (docs/PLAN-ambience.md) */
+    xmas_trees();                                                  /* Christmas: the generator's trees, last, on no dice (docs/PLAN-christmas.md) */
 #ifdef CRAWL_DEBUG
     { int nt[NKINDS] = { 0 }, nr[NRANK] = { 0 }; for (int i = 0; i < MAXMOBS; i++) if (G.mobs[i].alive) { nt[G.mobs[i].type]++; nr[G.mobs[i].rank]++; }
       fprintf(stderr, "LEVEL %d mobs:", G.level);
