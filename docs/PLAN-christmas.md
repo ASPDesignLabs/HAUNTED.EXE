@@ -203,3 +203,5 @@ The Windows and browser builds not compiled here (CI); touch's way through the t
 - 28 November 2026: the hats in the game, harness only; part 1 of step 3 done. Next: part 2, the falling-snow layers and the trees.
 - 28 November 2026: part 2 built (the trees in the crypt and the passages, both snow layers, the World Editor's side), tested lightly at
   the owner's word. Step 3 done. Left: the owner's hand on it, the balance weighed properly if wanted, a release.
+- 29 November 2026: released as 1.0.0b21.14, "The Dead Keep Christmas", at the owner's word, with main's 1.0.0b21.13 merged in;
+  CI built and smoke-tested the Windows and browser builds from the branch first.
