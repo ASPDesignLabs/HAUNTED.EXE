@@ -1527,13 +1527,13 @@ let playExtra = null;                                    /* side (PLAN-side): th
 /* PLAY's testing options (docs/PLAN-side.md, 2j): kept in this browser, sent with every PLAY, crypt level or passage; never in the game's
  * own page. rank: every line's spell at it (0 off); invuln: nothing hurts; straight: no merchant first, no title, yours at once; level:
  * the Level of Atonement to begin at (0 off) */
-const TEST_DEF = { rank: 0, invuln: false, straight: true, level: 0 };
+const TEST_DEF = { rank: 0, invuln: false, straight: true, level: 0, xmas: 0 };   /* xmas: 0 as the game decides, 1 on, 2 off */
 function testOpts() { try { return Object.assign({}, TEST_DEF, JSON.parse(localStorage.getItem('cme.test') || '{}')); } catch (e) { return Object.assign({}, TEST_DEF); } }
 function testSave(o) { try { localStorage.setItem('cme.test', JSON.stringify(o)); } catch (e) {} testBadge(); }
-function testOn(o) { return o.rank > 0 || o.invuln || o.straight || o.level > 0; }
+function testOn(o) { return o.rank > 0 || o.invuln || o.straight || o.level > 0 || o.xmas > 0; }
 function testWords(o) {
   const w = [];
-  if (o.rank > 0) w.push(`every spell at rank ${o.rank}`); if (o.invuln) w.push('invulnerable'); if (o.straight) w.push('straight in'); if (o.level > 0) w.push(`level of atonement ${o.level}`);
+  if (o.rank > 0) w.push(`every spell at rank ${o.rank}`); if (o.invuln) w.push('invulnerable'); if (o.straight) w.push('straight in'); if (o.level > 0) w.push(`level of atonement ${o.level}`); if (o.xmas) w.push(o.xmas === 1 ? 'christmas on' : 'christmas off');
   return w.join(', ');
 }
 function testBadge() { const o = testOpts(), b = $('bTest'); if (b) { b.classList.toggle('play', testOn(o)); b.textContent = testOn(o) ? 'TESTING ON' : 'TESTING'; } }
@@ -1548,10 +1548,12 @@ $('bTest').addEventListener('click', () => {
     <div class="row"><label><input type="checkbox" id="tsStr"${o.straight ? ' checked' : ''}> Straight in: no title, no merchant; the level, and the controls yours at once</label></div>
     <div class="field"><label for="tsLvl">Level of Atonement</label><input type="number" id="tsLvl" min="0" max="999" step="1" value="${o.level}"></div>
     <p class="note">0 as a new run begins (1). Nothing is bought with it: the points wait for the merchant.</p>
+    <div class="field"><label for="tsXmas">Christmas</label><select id="tsXmas">${opt(0, 'as the game decides (December, or HELP)', o.xmas)}${opt(1, 'on: wreaths, presents, hats, trees, snow', o.xmas)}${opt(2, 'off', o.xmas)}</select></div>
+    <p class="note">On shows every Christmas thing in PLAY whatever the month: the trees laid in the level and the passages, the hats, the wreaths and presents.</p>
     <div class="row"><button class="btn" id="tsOk">KEEP THESE</button><button class="btn" id="tsOff">ALL OFF</button><button class="btn" id="tsNo">CANCEL</button></div></div></div>`;
   $('tsOk').focus();
-  $('tsOk').addEventListener('click', () => { testSave({ rank: +$('tsRank').value | 0, invuln: $('tsInv').checked, straight: $('tsStr').checked, level: Math.max(0, Math.min(999, +$('tsLvl').value | 0)) }); close(); toast(testOn(testOpts()) ? 'TESTING: ' + testWords(testOpts()).toUpperCase() : 'TESTING OFF'); });
-  $('tsOff').addEventListener('click', () => { testSave({ rank: 0, invuln: false, straight: false, level: 0 }); close(); toast('TESTING OFF'); });
+  $('tsOk').addEventListener('click', () => { testSave({ rank: +$('tsRank').value | 0, invuln: $('tsInv').checked, straight: $('tsStr').checked, level: Math.max(0, Math.min(999, +$('tsLvl').value | 0)), xmas: +$('tsXmas').value | 0 }); close(); toast(testOn(testOpts()) ? 'TESTING: ' + testWords(testOpts()).toUpperCase() : 'TESTING OFF'); });
+  $('tsOff').addEventListener('click', () => { testSave({ rank: 0, invuln: false, straight: false, level: 0, xmas: 0 }); close(); toast('TESTING OFF'); });
   $('tsNo').addEventListener('click', close);
 });
 testBadge();

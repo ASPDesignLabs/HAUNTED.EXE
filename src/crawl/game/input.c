@@ -121,6 +121,7 @@ static void xmas_refresh(void) {
     pl_read();
     int was = crawl_xmas;
     crawl_xmas = PL.xmas == XM_ALWAYS ? 1 : PL.xmas == XM_NEVER ? 0 : xmas_by_date();
+    if (PDBG.xmas) crawl_xmas = PDBG.xmas == 1;                    /* the World Editor's PLAY, testing: its own choice over all */
 #ifdef CRAWL_DEBUG
     if (crawl_xmas != was) fprintf(stderr, "EVENT xmas %d (help %d)\n", crawl_xmas, PL.xmas);
 #endif

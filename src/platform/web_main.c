@@ -77,6 +77,8 @@ KEEP const char *web_side_load(int n, int len) {
 KEEP void web_side_now(int n, int level) { crawl_side_now(n, level); }
 void crawl_play_debug(int rank, int invuln, int straight, int level);
 KEEP void web_play_debug(int rank, int invuln, int straight, int level) { crawl_play_debug(rank, invuln, straight, level); }   /* PLAY's testing (2j) */
+void crawl_play_xmas(int x);
+KEEP void web_play_xmas(int x) { crawl_play_xmas(x); }             /* and its Christmas: 0 as the game decides, 1 on, 2 off */
 void crawl_side_tune(int k, float v);
 KEEP void web_side_tune(int k, float v) { crawl_side_tune(k, v); }   /* the editor's sliders while it plays */
 

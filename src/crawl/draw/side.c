@@ -830,7 +830,7 @@ static void sd_hud(Frame *f) {
     sd_bar(f, ex + w - 1 - bw, by, bw, 4, k, SD.foe_lag, R_BLOOD, 12, (uint8_t)(R_BLOOD + 5), (uint8_t)(R_STONE + 2), 1);
 }
 
-static void sd_draw_back(Frame *f, int camx, int camy); static void sd_draw_layers(Frame *f, int camx, int camy);   /* what is behind (2n): side_behind.c */
+static void sd_draw_back(Frame *f, int camx, int camy); static void sd_draw_layers(Frame *f, int camx, int camy); static void sd_draw_front(Frame *f, int camx, int camy);   /* what is behind (2n): side_behind.c */
 static void sd_render(Frame *f) {
     const SdLevel *L = SD.L;
     int camx = (int)floorf(SD.camx), camy = (int)floorf(SD.camy);
@@ -1135,6 +1135,7 @@ static void sd_render(Frame *f) {
             }
         }
     }
+    sd_draw_front(f, camx, camy);                                  /* the layers before the play: silhouettes (2n) */
     sd_hud(f);                                                     /* the panels, over the view (2j) */
     for (int k = 0, n = 0; k < NPW; k++) {                         /* the powerups' time left, under the left panel: the icon and a bar running down */
         if (FX.pw[k] <= 0.0f) continue;

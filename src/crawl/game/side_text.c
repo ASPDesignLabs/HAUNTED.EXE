@@ -23,13 +23,13 @@ enum { SDT_DOOR, SDT_PLAT, SDT_FALL, SDT_FLOW, SDT_MOB, SDT_GOLD, SDT_KEY, SDT_L
 #define SD_CUTS 1024
 typedef struct { uint8_t x, y; int8_t l, r; uint8_t ceil; } SdCut;
 /* what is behind (the owner, 29 November; docs/PLAN-side.md 2n). BACK FAR|OSSUARY|CAVERN|SKY: the far layer seen through the dark (.),
- * at half the pace; FAR, the crypt's far wall, unless told. LAYER piece depth row [EVERY tiles] [SHADE n]: a layer of pieces between the
- * far layer and the back wall, scrolling at depth (0.05 to 0.95) of the play's pace, the pieces standing on (or, for webs and roots,
+ * at half the pace; FAR, the crypt's far wall, unless told. LAYER piece depth row [EVERY tiles] [SHADE n] [FRONT]: a layer of pieces between the
+ * far layer and the back wall (or, FRONT, before the play, black, at 1.05 to 3 times its pace), scrolling at depth (0.05 to 0.95) of the play's pace, the pieces standing on (or, for webs and roots,
  * hanging from) the row, one every EVERY tiles, darkened SHADE steps (0 to 9; its own by its depth unless told). Drawing only */
 enum { SBK_FAR, SBK_OSSUARY, SBK_CAVERN, SBK_SKY, NSBK };
 enum { SLY_ARCHES, SLY_PILLARS, SLY_CHAINS, SLY_WEBS, SLY_MIST, SLY_ROOTS, NSLY };
 #define SD_LAYERS 8
-typedef struct { uint8_t piece; int8_t shade; int16_t row; float depth, every; } SdLayer;
+typedef struct { uint8_t piece, front; int8_t shade; int16_t row; float depth, every; } SdLayer;   /* front: before the play, a silhouette */
 /* The builder's kit (the owner, 27 November; side_kit.c), with the letters S (wet slate: a floor slow to start on and slow to stop)
  * and W (cobweb: slows the caster and what flies through it; fire burns it away for the visit).
  * CHAIN x y h: a chain hanging h tiles from (x, y), climbed with up and down, jumped from; OFF: hauled up till a trigger drops it.
@@ -286,12 +286,14 @@ static int sd_read(const char *text, SdLevel *L, char *err, int nerr) {
             int pc = -1;
             for (int k = 0; k < NSLY && n > 1; k++) if (!strcmp(w[1], LY[k])) pc = k;
             if (pc < 0 || n < 4) SDBAD("LAYER wants ARCHES, PILLARS, CHAINS, WEBS, MIST or ROOTS, a depth and a row");
-            SdLayer y = { (uint8_t)pc, -1, (int16_t)iv[3], fv[2], 0.0f };
+            SdLayer y = { (uint8_t)pc, 0, -1, (int16_t)iv[3], fv[2], 0.0f };
             for (int i = 4; i + 1 < n; i++) {
                 if (!strcmp(w[i], "EVERY")) y.every = (float)atof(w[++i]);
                 else if (!strcmp(w[i], "SHADE")) y.shade = (int8_t)atoi(w[++i]);
             }
-            if (y.depth < 0.05f || y.depth > 0.95f) SDBAD("a layer's depth is 0.05 to 0.95 of the play's pace");
+            for (int i = 4; i < n; i++) if (!strcmp(w[i], "FRONT")) y.front = 1;   /* in front of the play: black, quicker than it */
+            if (y.front && (y.depth < 1.05f || y.depth > 3.0f)) SDBAD("a layer in front goes 1.05 to 3 times the play's pace");
+            if (!y.front && (y.depth < 0.05f || y.depth > 0.95f)) SDBAD("a layer's depth is 0.05 to 0.95 of the play's pace");
             if (y.row < 0 || y.row > L->h) SDBAD("a layer's row is in the map");
             if (y.every != 0.0f && (y.every < 1.0f || y.every > 64.0f)) SDBAD("a layer's pieces come every 1 to 64 tiles");
             if (y.shade < -1 || y.shade > 9) SDBAD("a layer's shade is 0 to 9");

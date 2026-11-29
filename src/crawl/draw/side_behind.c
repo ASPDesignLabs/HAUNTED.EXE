@@ -142,6 +142,16 @@ static void sd_draw_back(Frame *f, int camx, int camy) {
     int bk = SD.L->back;
     if (bk == SBK_SKY) {                                           /* the crypt broken open: the night, clouds torn across it, a moon */
         float mx = 252.0f - (float)camx * 0.03f, my = 42.0f, clrow[W / 2];
+        static int ruin[W][5];                                     /* each column's ruins: a tower here, its crown, the land, a window, a spire's top */
+        for (int xx = 0; xx < W; xx++) {
+            int rx = xx + camx / 8, cell = (int)floorf((float)rx / 46.0f), lx = bk_mod(rx, 46);
+            uint32_t rh = sd_hash(cell, 0, 38);
+            int base = SD_VIEW_H - 22 - (int)(rh % 10u), tw = 10 + (int)(rh >> 4 & 15u), th = 20 + (int)(rh >> 8 & 31u);
+            int crown = base - th + (int)(bk_noise(rx, 0, 3, 4096, 39) * 7.0f), spire = (rh >> 13 & 3u) == 0;
+            ruin[xx][0] = lx < tw; ruin[xx][1] = crown; ruin[xx][2] = base - (int)(bk_noise(rx, 0, 9, 4096, 40) * 5.0f);
+            ruin[xx][3] = lx == 2 && (rh >> 15 & 1u);
+            ruin[xx][4] = spire && lx >= tw / 2 - 2 && lx <= tw / 2 + 1 ? imax(1, crown - 12 + abs(lx - tw / 2) * 4) : 0;
+        }
         for (int yy = 0; yy < SD_VIEW_H; yy++)
             for (int xx = 0; xx < W; xx++) {
                 float g = (float)yy / (float)SD_VIEW_H, dx = (float)xx - mx, dy = (float)yy - my, d2 = dx * dx + dy * dy;
@@ -168,6 +178,12 @@ static void sd_draw_back(Frame *f, int camx, int camy) {
                     int lit = d2 < 70.0f * 70.0f && cl < 0.56f;
                     if ((float)b < a * 16.0f) c = lit ? (uint8_t)(R_GHOST + 4 + (cl < 0.53f ? 1 : 0)) : cl > 0.6f ? (uint8_t)(R_CEIL + 1) : (uint8_t)(R_STONE + 2 + (cl > 0.56f ? 0 : 1));
                 }
+                {                                                  /* ruins against the sky, far off: towers, broken spires, a window */
+                    const int *r = ruin[xx];
+                    if (r[0] && yy >= r[1]) c = (uint8_t)(r[3] && yy > r[1] + 6 && yy < r[1] + 10 ? R_STONE + 3 : R_CEIL + 0);
+                    else if (r[4] && yy >= r[4]) c = (uint8_t)(R_CEIL + 0);
+                    else if (yy >= r[2]) c = (uint8_t)(R_CEIL + ((yy + xx) & 1));
+                }
                 f->pix[yy * W + xx] = c;
             }
         return;
@@ -187,7 +203,7 @@ static void sd_draw_back(Frame *f, int camx, int camy) {
 }
 
 /* ---- the layers' pieces, drawn once each way into the store ---- */
-#define LYV 4                                                       /* ways each piece is damaged */
+#define LYV 6                                                       /* ways each piece is damaged */
 #define LYW 160
 #define LYH 208
 static uint8_t LYC[SD_LAYERS][LYV][LYH][LYW];
@@ -285,6 +301,14 @@ static void ly_arches(int var, int aw, int sh) {                   /* an arcade:
                 continue;
             }
             float dx = (float)x - cxa, dy = (float)y - sy + (fabsf(dx) < 4.0f ? (float)sag : 0.0f), d = sqrtf(dx * dx + dy * dy);
+            if (var == 4) {                                        /* a voussoir slipped from its ring, a dark gap over it */
+                float a0 = atan2f(-dy, dx);
+                if (a0 > 0.95f && a0 < 1.22f && d < r + ring + 4.0f) {
+                    float d2 = sqrtf(dx * dx + (dy - 3.0f) * (dy - 3.0f));
+                    if (d2 >= r && d2 < r + ring) { dy -= 3.0f; d = d2; }
+                    else if (d >= r) { lp(x, y, bk_tone(R_STONE, sh - 5)); continue; }
+                }
+            }
             if ((float)y >= sy || d < r) continue;                  /* the opening */
             if ((float)x > brk + bk_noise(x, y, 4, 4096, 53) * 6.0f) {   /* fallen away: the stumps of voussoirs hang a little further */
                 if (!(d < r + ring && (float)x < brk + 9.0f && lrf() < 0.6f)) continue;
@@ -294,19 +318,64 @@ static void ly_arches(int var, int aw, int sh) {                   /* an arcade:
                 float a = atan2f(-dy, dx), seg = a / ((float)M_PI / 13.0f);
                 if (fabsf(seg - roundf(seg)) < 0.07f * 13.0f / fmaxf(d, 1.0f) * 2.0f) { lp(x, y, bk_tone(R_STONE, sh - 3)); continue; }
                 int t = sh + 1 + (int)lroundf(sinf(a) * 1.5f) + (d < r + 1.3f ? 1 : 0) - (d > r + ring - 1.5f ? 2 : 0) + (int)(bk_noise(x, y, 3, 4096, 54) * 2.0f) - 1;
+                if (fabsf(a - (float)M_PI * 0.5f) < 0.12f) t += 1;     /* the keystone, proud of the rest */
                 lp(x, y, bk_tone(R_STONE, t));
             } else lp(x, y, ly_masonry(x, y, sh - 1, 55 + var));
         }
+    {                                                              /* the keystone carved: a skull on some, worn to a boss on the rest */
+        int kx = (int)cxa, ky = (int)(sy - r - ring * 0.5f) + sag;
+        if (lg(kx, ky) != C_CLEAR) {
+            for (int j = -4; j <= 4; j++) for (int i = -3; i <= 3; i++) if (i * i * 2 + j * j < 20) lp(kx + i, ky + j, bk_tone(R_STONE, sh + 2 - (i > 0 ? 2 : 0) - (j > 2 ? 1 : 0)));
+            if (var % 3 != 1) { lp(kx - 1, ky - 1, bk_tone(R_STONE, sh - 4)); lp(kx + 1, ky - 1, bk_tone(R_STONE, sh - 4)); lp(kx, ky + 1, bk_tone(R_STONE, sh - 3));
+                for (int i = -1; i <= 1; i++) lp(kx + i, ky + 3, (i & 1) ? bk_tone(R_STONE, sh - 3) : bk_tone(R_STONE, sh + 1)); }
+        }
+    }
+    int cor = (int)(sy - r - ring) - 6;                            /* a cornice over the arches, its dentils under it */
+    for (int x = 0; x < aw; x++) {
+        int topy = top + (int)(bk_noise(x, var, 7, 4096, 51) * 9.0f) + (var == 2 && fabsf((float)x - cxa) < r * 0.6f ? 16 : 0);
+        if (cor < topy || ((float)x > brk + 4.0f)) continue;
+        for (int j = 0; j < 3; j++) lp(x, cor + j, bk_tone(R_STONE, sh + (j == 0 ? 3 : j == 1 ? 1 : -2)));
+        if (x % 4 < 2) lp(x, cor + 3, bk_tone(R_STONE, sh)); else lp(x, cor + 3, bk_tone(R_STONE, sh - 4));
+    }
+    if (var == 3 || var == 5)                                      /* stones gone from the wall, the core behind dark */
+        for (int k = 0; k < 3; k++) {
+            int hx = lri(pw + 4, aw - 6), hy = lri(top + 6, (int)sy - (int)r - 4), hw = lri(3, 5), hh = lri(2, 4);
+            if (!ls(hx, hy)) continue;
+            for (int j = -hh; j <= hh; j++) for (int i = -hw; i <= hw; i++) if (ls(hx + i, hy + j)) lp(hx + i, hy + j, bk_tone(R_STONE, sh - 5 + (j == hh ? 1 : 0)));
+        }
     ly_weather(sh, var == 3 ? 0.35f : 0.18f, var == 3 ? 7 : 3, 8, 5);
+    if (var == 5) {                                                /* an iron tie across the arch, sagging, rust run from it */
+        int y0 = (int)sy - 2;
+        for (int x = pw - 2; x < aw + 1; x++) {
+            float u = ((float)x - (float)pw) / (float)(aw - pw);
+            int y = y0 + (int)lroundf(sinf(u * (float)M_PI) * 3.0f);
+            lp(x, y, bk_tone(R_IRON, sh + 3)); lp(x, y + 1, bk_tone(R_IRON, sh));
+            if (lrf() < 0.12f) for (int i = 2; i < lri(3, 7); i++) if (ls(x, y + i)) lp(x, y + i, bk_tone(R_BRICK, sh - 2));
+        }
+    }
     ly_rubble(pw, aw - 4, foot, var == 1 ? 18 : 6, sh);
-    if (var == 3 || var == 1)                                     /* ivy hanging from the crown */
-        for (int k = 0; k < 5; k++) {
-            int x = lri(pw, aw - 1), y = top + lri(4, 20), len = lri(12, 40);
-            for (int i = 0; i < len; i++) { lp(x, y + i, bk_tone(R_MOSS, sh - 1 + (i & 1))); if (lrf() < 0.2f) lp(x + 1, y + i, bk_tone(R_MOSS, sh - 2)); if (lrf() < 0.3f) x += lri(-1, 1); }
+    if (var == 3 || var == 1 || var == 5)                          /* ivy hanging from the crown, its leaves in clumps */
+        for (int k = 0; k < 7; k++) {
+            int x = lri(pw, aw - 1), y = top + lri(4, 20), len = lri(12, 46);
+            for (int i = 0; i < len; i++) {
+                lp(x, y + i, bk_tone(R_MOSS, sh - 1 + (i & 1)));
+                if (lrf() < 0.22f) { int s2 = lri(0, 1) ? 1 : -1; lp(x + s2, y + i, bk_tone(R_MOSS, sh + 1)); lp(x + s2 * 2, y + i, bk_tone(R_MOSS, sh)); lp(x + s2, y + i + 1, bk_tone(R_MOSS, sh - 2)); }
+                if (lrf() < 0.3f) x += lri(-1, 1);
+            }
         }
 }
+static void ly_capital(int x0, int y0, int sh, float tilt) {      /* a capital fallen on its side: abacus, the bell of leaves, a volute */
+    for (int j = 0; j < 11; j++)
+        for (int i = 0; i < 18; i++) {
+            int yy = y0 + j + (int)lroundf((float)i * tilt), on = j < 3 ? 1 : j < 9 ? (i > 1 && i < 16) : (i > 3 && i < 14);
+            if (!on) continue;
+            int t = sh + (j == 0 ? 3 : j < 3 ? 1 : 0) + (i < 3 ? 1 : i > 14 ? -2 : 0) + ((j > 3 && j < 9 && ((i + j) % 4 == 0)) ? -3 : 0);
+            lp(x0 + i, yy, bk_tone(R_STONE, t));
+        }
+    lp(x0 + 2, y0 + 5, bk_tone(R_STONE, sh - 3)); lp(x0 + 3, y0 + 4, bk_tone(R_STONE, sh + 2)); lp(x0 + 15, y0 + 5, bk_tone(R_STONE, sh - 3));
+}
 static void ly_pillars(int var, int sh) {                          /* a fluted column on its base, in drums, broken or bitten */
-    int foot = LYH - 1, cx = 13, top = var == 1 ? foot - lri(95, 140) : var == 2 ? foot - lri(40, 70) : 0;
+    int foot = LYH - 1, cx = 13, top = var == 1 || var == 4 ? foot - lri(95, 140) : var == 2 ? foot - lri(40, 70) : 0;
     int drum = 0, shift = 0, dlen = lri(22, 30);
     for (int y = foot; y >= top - 6; y--) {
         int h = foot - y;
@@ -323,64 +392,103 @@ static void ly_pillars(int var, int sh) {                          /* a fluted c
             float t0 = ((float)(x - shift) - (float)cx) / 8.0f;
             int fl = bk_mod(x - shift - cx + 8, 4);
             int t = sh + 1 + (int)lroundf(-t0 * 2.6f) + (fl == 0 ? -2 : fl == 1 ? 1 : 0) + (drum == 0 ? -3 : 0) + (drum == 1 ? 1 : 0);
+            if (h > 60 && h < 64) t = sh + 2 + (int)lroundf(-t0 * 2.6f) - (h == 63 ? 3 : 0);   /* a carved band */
             lp(x, y, bk_tone(R_STONE, t));
         }
+        if (h > 60 && h < 64) { lp(cx - 9 + shift, y, bk_tone(R_STONE, sh + 2)); lp(cx + 9 + shift, y, bk_tone(R_STONE, sh - 2)); }
     }
     if (var == 3) {                                                /* a bite out of its side */
         int by = foot - lri(40, 120), bx = lri(0, 1) ? cx + 8 : cx - 8;
         for (int y = -10; y <= 10; y++) for (int x = -6; x <= 6; x++) if (x * x * 3 + y * y < 80 + lri(0, 20)) lp(bx + x, by + y, C_CLEAR);
     }
     ly_weather(sh, var == 3 ? 0.3f : 0.15f, var == 0 ? 3 : 5, 6, 4);
-    if (var == 1 || var == 2) ly_rubble(0, 27, foot, 7, sh);
+    if (var == 4 || var == 5)                                      /* ivy wound up it, leaves on the near turns */
+        for (int y = foot - 10; y > imax(top + 4, foot - 170); y--) {
+            float a = (float)y * 0.13f;
+            int x = cx + (int)lroundf(sinf(a) * 8.5f);
+            if (cosf(a) > -0.2f && lg(x, y) != C_CLEAR) { lp(x, y, bk_tone(R_MOSS, sh)); if ((y & 3) == 0) { lp(x + 1, y, bk_tone(R_MOSS, sh + 2)); lp(x, y - 1, bk_tone(R_MOSS, sh + 1)); } }
+        }
+    if (var == 1 || var == 2 || var == 4) { ly_capital(24, foot - 11, sh, var == 4 ? -0.12f : 0.08f); ly_rubble(0, 40, foot, 9, sh); }
 }
-static void ly_link(int x, int y, int face, int sh, int rusty) {   /* a link of chain: flat on, or edge on */
-    for (int j = 0; j < 7; j++) for (int i = -2; i <= 2; i++) {
-        int on = face ? ((i == -2 || i == 2) && j > 0 && j < 6) || ((j == 0 || j == 6) && i > -2 && i < 2) : (i == 0 || (i == 1 && j > 0 && j < 6));
-        if (!on) continue;
-        uint8_t c = bk_tone(R_IRON, sh + 2 + (i < 0 ? 2 : i > 0 ? -1 : 0) - (j == 6 ? 1 : 0));
-        if (rusty && lrf() < 0.35f) c = bk_tone(lrf() < 0.5f ? R_BRICK : R_WOOD, sh + 1 - lri(0, 2));
+static void ly_link(int x, int y, int face, int sh, int rusty) {   /* a link of chain, 5 by 8: flat on, its hole dark; or edge on */
+    for (int j = 0; j < 8; j++) for (int i = -2; i <= 2; i++) {
+        int rim = face ? (abs(i) == 2 && j > 0 && j < 7) || ((j == 0 || j == 7) && abs(i) < 2) : (i >= 0 && i <= 1 && j > 0 && j < 7) || (i == 0);
+        if (!rim) continue;
+        uint8_t c = bk_tone(R_IRON, sh + 4 + (i < 0 ? 2 : i > 0 ? -2 : 0) - (j == 7 ? 2 : 0) + (j == 1 && i < 0 ? 2 : 0));
+        if (rusty && lrf() < 0.35f) c = bk_tone(lrf() < 0.5f ? R_BRICK : R_WOOD, sh + 3 - lri(0, 2));
         lp(x + i, y + j, c);
     }
+    if (rusty && lrf() < 0.25f) for (int k = 8; k < lri(9, 12); k++) lp(x + lri(-1, 1), y + k, bk_tone(R_BRICK, sh));   /* rust run down */
 }
-static void ly_chains(int var, int sh) {                           /* hanging chains, rusted: a hook, manacles, a broken end, a gibbet */
-    int x = 16, len = var == 0 ? lri(70, 110) : var == 1 ? lri(50, 80) : var == 2 ? lri(90, 130) : lri(30, 50), rust = lri(30, 70);
-    for (int y = 0, k = 0; y < len; y += 5, k++) ly_link(x, y, k & 1, sh, y > rust || lrf() < 0.15f);
+static void ly_chains(int var, int sh) {                           /* hanging chains, rusted: a hook and what is left on it, manacles, a split
+                                                                      end, a gibbet, a broken lantern, a weight */
+    int x = 16, len = var == 0 ? lri(50, 80) : var == 1 ? lri(50, 80) : var == 2 ? lri(90, 130) : var == 3 ? lri(30, 50) : var == 4 ? lri(40, 70) : lri(100, 140);
+    int rust = lri(30, 70);
+    for (int y = 0, k = 0; y < len; y += 6, k++) ly_link(x, y, k & 1, sh, y > rust || lrf() < 0.15f);
     int e = len + 2;
     switch (var) {
-    case 0:                                                        /* a hook */
-        for (int j = 0; j < 12; j++) lp(x, e + j, bk_tone(R_IRON, sh + 2 - (j > 8 ? 1 : 0)));
-        for (int i = -5; i <= 0; i++) { lp(x + i, e + 12 + (i * i) / 6, bk_tone(R_IRON, sh + 1)); lp(x + i, e + 13 + (i * i) / 6, bk_tone(R_IRON, sh - 1)); }
-        lp(x - 5, e + 9, bk_tone(R_IRON, sh + 2)); lp(x - 5, e + 8, bk_tone(R_IRON, sh + 3));
+    case 0: {                                                      /* a hook, and a ribcage on it, long picked clean */
+        for (int j = 0; j < 12; j++) { lp(x, e + j, bk_tone(R_IRON, sh + 4)); lp(x + 1, e + j, bk_tone(R_IRON, sh + 1)); }
+        for (int i = -6; i <= 0; i++) { lp(x + i, e + 12 + (i * i) / 6, bk_tone(R_IRON, sh + 3)); lp(x + i, e + 13 + (i * i) / 6, bk_tone(R_IRON, sh)); }
+        lp(x - 6, e + 10, bk_tone(R_IRON, sh + 4)); lp(x - 6, e + 9, bk_tone(R_IRON, sh + 5));
+        int ry = e + 14;
+        for (int j = 0; j < 16; j++) lp(x - 3, ry + j, bk_tone(R_BONE, sh + 6 - (j > 12 ? 2 : 0)));   /* the spine */
+        for (int k = 0; k < 5; k++) for (int i = 1; i <= 7 - k / 2; i++) {   /* the ribs, curving */
+            int yy = ry + 2 + k * 3 + (i * i) / 12;
+            lp(x - 3 - i, yy, bk_tone(R_BONE, sh + 5 - i / 3)); lp(x - 3 + i, yy, bk_tone(R_BONE, sh + 3 - i / 3));
+        }
         break;
+    }
     case 1:                                                        /* manacles, one open */
-        for (int s = -1; s <= 1; s += 2)
-            for (int a = 0; a < 24; a++) {
-                if (s > 0 && a > 15) continue;
-                float an = (float)a / 24.0f * 2.0f * (float)M_PI;
-                int px = x + s * 5 + (int)lroundf(cosf(an) * 4.0f), py = e + 6 + (int)lroundf(sinf(an) * 3.0f);
-                lp(px, py, bk_tone(lrf() < 0.3f ? R_BRICK : R_IRON, sh + 2 - (an > (float)M_PI ? 0 : 2)));
-                lp(px, py + 1, bk_tone(R_IRON, sh - 1));
+        for (int s2 = -1; s2 <= 1; s2 += 2)
+            for (int a = 0; a < 30; a++) {
+                if (s2 > 0 && a > 19) continue;
+                float an = (float)a / 30.0f * 2.0f * (float)M_PI;
+                int px = x + s2 * 6 + (int)lroundf(cosf(an) * 5.0f), py = e + 7 + (int)lroundf(sinf(an) * 4.0f);
+                lp(px, py, bk_tone(lrf() < 0.3f ? R_BRICK : R_IRON, sh + 4 - (an > (float)M_PI ? 0 : 2)));
+                lp(px, py + 1, bk_tone(R_IRON, sh));
             }
-        lp(x - 1, e, bk_tone(R_IRON, sh + 1)); lp(x + 1, e + 1, bk_tone(R_IRON, sh + 1)); lp(x - 3, e + 2, bk_tone(R_IRON, sh));
+        for (int j = 0; j < 4; j++) lp(x + (j & 1), e + j, bk_tone(R_IRON, sh + 3));
         break;
-    case 2:                                                        /* broken: its last link split open */
-        lp(x - 2, e, bk_tone(R_IRON, sh + 1)); lp(x - 2, e + 1, bk_tone(R_IRON, sh + 1)); lp(x + 2, e + 2, bk_tone(R_BRICK, sh)); lp(x + 3, e + 3, bk_tone(R_BRICK, sh - 1));
+    case 2:                                                        /* split: its last link open, a shorter chain beside it */
+        lp(x - 2, e, bk_tone(R_IRON, sh + 3)); lp(x - 2, e + 1, bk_tone(R_IRON, sh + 3)); lp(x + 2, e + 2, bk_tone(R_BRICK, sh + 2)); lp(x + 3, e + 3, bk_tone(R_BRICK, sh + 1));
+        for (int y = 0, k = 0; y < len / 3; y += 6, k++) ly_link(x + 9, y, (k + 1) & 1, sh - 1, 1);
         break;
-    default: {                                                     /* a gibbet: bands, bars, what is left of who was in it */
+    case 3: {                                                      /* a gibbet: bands, bars, what is left of who was in it */
         int cw = 9, ch = 30, cy = e + 3;
         for (int y = 0; y < ch; y++)
             for (int i = -cw; i <= cw; i++) {
                 float rr = (float)cw * (y < 6 ? sqrtf((float)y / 6.0f) : 1.0f);
                 int edge = abs(i) == (int)lroundf(rr), bar = (i + cw) % 4 == 0 && abs(i) <= (int)rr, band = (y == 6 || y == 16 || y == ch - 1) && abs(i) <= (int)rr;
-                if (edge || bar || band) lp(x + i, cy + y, bk_tone(lrf() < 0.3f ? R_BRICK : R_IRON, sh + 1 + (i < 0 ? 1 : -1)));
+                if (edge || bar || band) lp(x + i, cy + y, bk_tone(lrf() < 0.3f ? R_BRICK : R_IRON, sh + 3 + (i < 0 ? 1 : -1)));
             }
-        for (int j = 0; j < 3; j++) lp(x, e + j, bk_tone(R_IRON, sh + 2));
-        for (int y = 0; y < 8; y++) for (int i = -3; i <= 3; i++)   /* a skull slumped in it, a rib or two */
+        for (int j = 0; j < 3; j++) lp(x, e + j, bk_tone(R_IRON, sh + 4));
+        for (int y = 0; y < 8; y++) for (int i = -3; i <= 3; i++)
             if (i * i * 4 + (y - 3) * (y - 3) * 5 <= 40 && lg(x + i - 1, cy + 9 + y) == C_CLEAR)
-                lp(x + i - 1, cy + 9 + y, (y == 3 && (i == -1 || i == 1)) ? (uint8_t)(R_STONE + 1) : bk_tone(R_BONE, sh + 4 - (y > 4 ? 2 : 0) + (i < 0 ? 1 : 0)));
-        for (int k = 0; k < 4; k++) for (int i = -4; i <= 3; i++) if (lg(x + i, cy + 19 + k * 2) == C_CLEAR && ((i + k) & 3)) lp(x + i, cy + 19 + k * 2, bk_tone(R_BONE, sh + 2));
+                lp(x + i - 1, cy + 9 + y, (y == 3 && (i == -1 || i == 1)) ? (uint8_t)(R_STONE + 1) : bk_tone(R_BONE, sh + 5 - (y > 4 ? 2 : 0) + (i < 0 ? 1 : 0)));
+        for (int k = 0; k < 4; k++) for (int i = -4; i <= 3; i++) if (lg(x + i, cy + 19 + k * 2) == C_CLEAR && ((i + k) & 3)) lp(x + i, cy + 19 + k * 2, bk_tone(R_BONE, sh + 3));
+        for (int j = 0; j < 4; j++) lp(x + 2 + (j & 1), cy + ch + j, bk_tone(R_BONE, sh + 3));   /* a bone through its floor */
         break;
     }
+    case 4: {                                                      /* a lantern, cold: its cage, a pane gone, the stub of a candle */
+        int ly = e + 2;
+        for (int j = 0; j < 18; j++) for (int i = -6; i <= 6; i++) {
+            int top = j < 3 && abs(i) <= 2 + j * 2, frame = (abs(i) == 6 || j == 3 || j == 17 || i == 0) && j >= 3;
+            if (top) lp(x + i, ly + j, bk_tone(R_IRON, sh + 4 - (i > 0 ? 2 : 0)));
+            else if (frame) lp(x + i, ly + j, bk_tone(lrf() < 0.25f ? R_BRICK : R_IRON, sh + 3 + (i < 0 ? 1 : -1)));
+            else if (j > 3 && j < 17 && i < 0 && !(j > 8 && i < -2)) lp(x + i, ly + j, (j + i) % 5 == 0 ? bk_tone(R_GHOST, sh + 3) : bk_tone(R_GHOST, sh - 1));   /* a pane, grimed; one corner out */
+        }
+        for (int j = 12; j < 16; j++) { lp(x + 2, ly + j, bk_tone(R_BONE, sh + 5)); lp(x + 3, ly + j, bk_tone(R_BONE, sh + 3)); }
+        lp(x + 2, ly + 16, bk_tone(R_BONE, sh + 4)); lp(x + 4, ly + 16, bk_tone(R_BONE, sh + 3));
+        break;
+    }
+    default:                                                       /* a weight, iron, a ring cast in it */
+        for (int j = 0; j < 12; j++) for (int i = -5; i <= 5; i++) {
+            if (j < 4 && abs(i) > 1 + j) continue;
+            if (j >= 4 && abs(i) > 5 - (j > 9 ? j - 9 : 0)) continue;
+            lp(x + i, e + j, bk_tone(lrf() < 0.2f ? R_BRICK : R_IRON, sh + 3 + (i < -1 ? 2 : i > 2 ? -2 : 0) - (j > 9 ? 1 : 0)));
+        }
+        break;
     }
 }
 static void ly_line(float x0, float y0, float x1, float y1, int sh, float keep) {   /* a strand, thinned where keep says */
@@ -423,6 +531,23 @@ static void ly_webs(int var, int sh) {                             /* old webs: 
         if (lg(x, y) == C_CLEAR) continue;
         lp(x + 1, y, bk_tone(R_BONE, sh)); lp(x, y + 1, bk_tone(R_STONE, sh + 2));
     }
+    for (int y = 0; y < 60; y++) for (int x = 0; x < lcw; x++) {    /* the silk filled in about the hub, grey with dust, a sheet torn */
+        float d = hypotf((float)(x - hx), (float)(y - hy) * 1.3f);
+        if (d > 15.0f + bk_noise(x, y, 4, 4096, 64) * 8.0f || lg(x, y) != C_CLEAR) continue;
+        if (bk_noise(x, y, 3, 4096, 65) < (var == 1 ? 0.5f : 0.35f)) continue;
+        if (((x + y * 2) & 3) == 0 || (((x ^ y) & 1) == 0 && d < 7.0f)) lp(x, y, bk_tone(R_BONE, sh - 2 + (d < 6.0f ? 1 : 0)));
+    }
+    for (int k = 0; k < 3 + var % 3; k++) {                        /* flies caught in it */
+        int x = lri(4, lcw - 4), y = lri(4, 40);
+        if (lg(x, y) == C_CLEAR && lg(x + 1, y) == C_CLEAR) continue;
+        lp(x, y, bk_tone(R_STONE, sh - 2)); lp(x + 1, y, bk_tone(R_STONE, sh - 1)); lp(x, y - 1, bk_tone(R_GHOST, sh + 2));
+    }
+    if (var == 2 || var == 5) {                                    /* the spider, dead in its own web, legs drawn in */
+        int x = hx + lri(4, 10), y = hy + lri(2, 8);
+        for (int j = -1; j <= 1; j++) for (int i = -2; i <= 2; i++) if (abs(i) + abs(j) < 3) lp(x + i, y + j, bk_tone(R_STONE, sh + (i < 0 ? 1 : -1)));
+        lp(x + 3, y - 1, bk_tone(R_STONE, sh)); lp(x - 3, y - 1, bk_tone(R_STONE, sh));
+        for (int s2 = -1; s2 <= 1; s2 += 2) for (int k = 0; k < 4; k++) { lp(x + s2 * (2 + k / 2), y + 1 + k % 2, bk_tone(R_STONE, sh - 1)); lp(x + s2 * (3 + k / 2), y + 2, bk_tone(R_STONE, sh - 2)); }
+    }
     if (var == 3) {                                                /* something wrapped and hung, long dead */
         int x = hx + lri(-4, 6), y = hy + lri(10, 18);
         ly_line((float)x, (float)hy, (float)x, (float)y, sh, 1.0f);
@@ -439,11 +564,12 @@ static void ly_root(float x, float y, float w, float len, int sh, int depth) {  
         float ww = fmaxf(0.6f, w * (1.0f - i / len));
         int x0 = (int)lroundf(x - ww * 0.5f), x1 = (int)lroundf(x + ww * 0.5f);
         for (int px = x0; px <= x1; px++) {
-            int t = sh + (px == x0 ? 1 : px == x1 ? -1 : 0) + (((int)i % 9) == 0 ? -1 : 0);
+            int t = sh + (px == x0 ? 1 : px == x1 ? -1 : 0) + (((int)i % 9) == 0 ? -1 : 0) + ((ww > 2.0f && ((px + (int)i / 2) % 3 == 0)) ? -1 : 0);   /* bark */
             lp(px, (int)y, bk_tone(R_WOOD, t));
         }
         if (lrf() < 0.08f) { int s = lrf() < 0.5f ? -1 : 1; for (int h = 1; h <= lri(1, 3); h++) lp((int)x + s * (h + (int)ww / 2), (int)y + h, bk_tone(R_WOOD, sh - 1)); }   /* hairs */
         if (depth < 2 && i > 6.0f && lrf() < 0.035f) ly_root(x, y, ww * 0.7f, (len - i) * (0.4f + lrf() * 0.4f), sh - 1, depth + 1);
+        if (lrf() < 0.025f) { int mx = (int)x + lri(-1, 1); for (int m = 1; m < lri(4, 14); m++) lp(mx + (m % 5 == 0 ? lri(-1, 1) : 0), (int)y + m, bk_tone(R_MOSS, sh - 1 - (m & 1))); }   /* moss hanging */
         x += dx + sinf(i * 0.2f + w) * 0.35f; y += 1.0f;
         if (lrf() < 0.1f) dx = (lrf() - 0.5f) * 0.8f;
     }
@@ -461,7 +587,7 @@ static void ly_roots(int var, int sh) {                            /* roots thro
     if (var == 3) for (int y = 0; y < LYH; y++) for (int x = 0; x < lcw; x++) if (bk_ramp(lc[y][x]) == R_WOOD && lrf() < 0.3f) lc[y][x] = bk_tone(R_STONE, lc[y][x] - R_WOOD + 1);   /* dead roots, greyed */
 }
 static const float LY_EVERY[NSLY] = { 5.0f, 7.0f, 3.0f, 6.0f, 20.0f, 4.0f };
-static const int LY_W[NSLY] = { LYW, 28, 32, 72, 0, 64 };
+static const int LY_W[NSLY] = { LYW, 44, 32, 72, 0, 64 };
 static int ly_sh(const SdLayer *y) {
     int sh = y->shade >= 0 ? 9 - y->shade : clampi((int)(7.0f - y->depth * 5.0f), 1, 8);
     return clampi(sh + 1, 1, 10);
@@ -489,13 +615,25 @@ static void ly_build(void) {                                       /* each layer
         }
     }
 }
-static void sd_draw_layers(Frame *f, int camx, int camy) {
+static void ly_draw(Frame *f, int camx, int camy, int front);
+static int ly_see(int x, int y, int cx, int cy) {                  /* a silhouette's pixel, thinned near the caster so it shows through */
+    int d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+    if (d2 < 11 * 11) return (x & 1) && (y & 1);
+    if (d2 < 18 * 18) return ((x + y) & 1) == 0;
+    return 1;
+}
+static void sd_draw_layers(Frame *f, int camx, int camy) { ly_draw(f, camx, camy, 0); }
+static void sd_draw_front(Frame *f, int camx, int camy) { ly_draw(f, camx, camy, 1); }
+/* the layers behind (front 0), or before the play (front 1): those drawn black, quicker than the play, thinned about the caster so that
+ * it is never lost behind one */
+static void ly_draw(Frame *f, int camx, int camy, int front) {
     static const int BAYER4[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
     const SdLevel *L = SD.L;
-    int ord[SD_LAYERS], n = L->nlay;
+    int ord[SD_LAYERS], n = 0;
+    for (int i = 0; i < L->nlay; i++) if (L->lay[i].front == front) ord[n++] = i;
     if (!n) return;
     ly_build();
-    for (int i = 0; i < n; i++) ord[i] = i;
+    int csx = (int)floorf(SD.x) - camx, csy = (int)floorf(SD.y) - camy - 7;   /* the caster, on the screen */
     for (int i = 1; i < n; i++) for (int j = i; j > 0 && L->lay[ord[j]].depth < L->lay[ord[j - 1]].depth; j--) { int t = ord[j]; ord[j] = ord[j - 1]; ord[j - 1] = t; }
     for (int q = 0; q < n; q++) {                                  /* the farthest first */
         const SdLayer *y = &L->lay[ord[q]];
@@ -516,7 +654,7 @@ static void sd_draw_layers(Frame *f, int camx, int camy) {
                     }
                     float m = mrow;
                     int b = BAYER4[yy & 3][xx & 3];
-                    if (m * 18.0f > (float)b + 5.0f) f->pix[yy * W + xx] = (uint8_t)(R_GHOST + clampi(sh - 1 + (m > 0.6f ? 1 : 0), 1, 8));
+                    if (m * 18.0f > (float)b + 5.0f && (!front || ly_see(xx, yy, csx, csy))) f->pix[yy * W + xx] = front ? (uint8_t)0 : (uint8_t)(R_GHOST + clampi(sh - 1 + (m > 0.6f ? 1 : 0), 1, 8));
                 }
             }
             continue;
@@ -529,7 +667,7 @@ static void sd_draw_layers(Frame *f, int camx, int camy) {
                 int lx = xx + ox, u = bk_mod(lx, per) - off, k = (int)floorf((float)lx / (float)per);
                 if (u < 0 || u >= cw) continue;
                 uint8_t c = LYC[li][sd_hash(k, li, 71) % LYV][cy][u];
-                if (c != C_CLEAR) f->pix[yy * W + xx] = c;
+                if (c != C_CLEAR && (!front || ly_see(xx, yy, csx, csy))) f->pix[yy * W + xx] = front ? (uint8_t)0 : c;
             }
         }
     }

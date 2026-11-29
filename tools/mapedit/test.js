@@ -355,6 +355,8 @@ DATA.hazards.fixed.flat().concat(DATA.hazards.arise.flat(), DATA.hazards.sapper)
     const head = 'SIDE 1\nNAME "X"\nSIZE 20 10\n' + Array.from({ length: 10 }, (_, y) => `ROW "${(y === 0 || y >= 8 ? '#'.repeat(20) : '#' + '.'.repeat(18) + '#')}"`).join('\n') + '\nDOOR 9 7 0\n';
     [['BACK MOON', /FAR, OSSUARY/], ['LAYER TREES 0.5 8', /ARCHES/], ['LAYER ARCHES 1.5 8', /0.05 to 0.95/], ['LAYER ARCHES 0.5 40', /row/], ['LAYER MIST 0.5 8 EVERY 99', /1 to 64/], ['LAYER WEBS 0.5 2 SHADE 12', /0 to 9/]]
         .forEach(([l, re]) => { const b = SC.parse(head + l + '\n', ids); if (!b.error || !re.test(b.error)) fail(`${l} should be refused (${re}): ${b.error || 'it was read'}`); });
+    { const fr = SC.parse(head + 'LAYER PILLARS 1.6 8 FRONT\n', ids); if (fr.error || !fr.map.layers[0].front || !/LAYER PILLARS 1.6 8 FRONT/.test(SC.exportText(fr.map))) fail('a layer in front should read and write back: ' + (fr.error || '')); }
+    [['LAYER PILLARS 0.5 8 FRONT', /1.05 to 3/], ['LAYER PILLARS 1.6 8', /0.05 to 0.95/]].forEach(([l, re]) => { const b = SC.parse(head + l + '\n', ids); if (!b.error || !re.test(b.error)) fail(`${l} should be refused (${re}): ${b.error || 'it was read'}`); });
     const nine = head + Array.from({ length: 9 }, () => 'LAYER MIST 0.5 8').join('\n') + '\n', q = SC.parse(nine, ids);
     if (!q.error || !/more than 8/.test(q.error)) fail('a ninth layer should be refused');
     console.log('side passages: what is behind read back; refusals');

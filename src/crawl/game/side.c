@@ -1205,6 +1205,8 @@ void crawl_play_debug(int rank, int invuln, int straight, int level);   /* the W
 void crawl_play_debug(int rank, int invuln, int straight, int level) {
     PDBG.rank = clampi(rank, 0, 120); PDBG.invuln = invuln != 0; PDBG.straight = straight != 0; PDBG.level = clampi(level, 0, 999); PDBG.took = 0;
 }
+void crawl_play_xmas(int x);                                       /* PLAY's testing: Christmas as the game decides (0), on (1) or off (2) */
+void crawl_play_xmas(int x) { PDBG.xmas = clampi(x, 0, 2); }
 void crawl_side_tune(int k, float v);                              /* the World Editor's sliders while it plays: one number, now */
 void crawl_side_tune(int k, float v) {
     if (k < 0 || k >= NTU) return;

@@ -853,3 +853,22 @@ Not played by hand; nothing under Wine. Open: the owner's word on the sheet and 
   mist worked out a pixel in two. A frame of `fixtures/side_backs.txt`, the native harness: the far wall 0.23 ms, the ossuary 0.28, the
   cavern 0.32, the sky 2.0; all six layers over the ossuary 2.1, under the sky 3.6 (before the store, the cavern alone was 11.2).
 
+**Session 16 (29 November 2026): the owner's branch taken in; Christmas in PLAY; a third pass; layers in front.**
+- `claude/festive-keller-bguku3` (the spells given punch, docs/PLAN-spellfx.md) merged in, cleanly. The dream's logs (the crypt, seed
+  1, 1,500 s; passage 0, 240 s) are line for line those before the merge; `make smoke` and `test.js` passed.
+- **Christmas in PLAY**: TESTING's *Christmas*: as the game decides (December, or HELP), on, or off (`PDBG.xmas`, `crawl_play_xmas`,
+  `web_play_xmas`; obeyed over all in `xmas_refresh`; the harness's `HOST_PLAYDBG=rank,invuln,straight,level,xmas`). In Chromium,
+  the World Editor's PLAY of *Things to Dodge* with it on showed the torches' wreaths, and with it off none.
+- **A third pass on the pieces** (six ways each now): a cornice over the arches, the keystone proud and carved (a skull on some), a
+  voussoir slipped from its ring, stones gone from the wall, an iron tie sagging with rust run from it, ivy in leaf; pillars with a
+  carved band, ivy wound up them, a capital fallen beside the broken ones; chains heavier and brighter, rust running, ending in a hook
+  with a ribcage on it, manacles, a split link beside a short chain, a gibbet with a bone through its floor, a cold lantern with a
+  pane out, an iron weight; webs filled with grey silk about the hub, flies in them, the spider dead in one; roots barked, moss hung
+  from them; ruins far off at the foot of the night sky (worked out a column at a time).
+- **Layers in front** (the owner: "a true foreground ... bound to black silhouettes"): `LAYER ... FRONT`, at 1.05 to 3 times the play's
+  pace, drawn after the caster and before the panels, every pixel black, thinned to a half and then a quarter within 18 and 11 pixels
+  of the caster so it is never lost behind one (`sd_draw_front`, `ly_see`). The editor's layer has *In front of the play* and its pace.
+- Tested, harness only (and Chromium for PLAY): the far wall's frames as the build before's; `make asan` clean with layers in front, over
+  the ossuary and under the sky; `test.js` with a layer in front read back and its paces refused out of range. A frame: the sky 2.7 ms,
+  the sky with all six behind 4.9, with three in front 4.8; the ossuary with all six 2.8. The sheet: `media/sheets/side/behind_draft.png`.
+

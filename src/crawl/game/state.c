@@ -485,7 +485,7 @@ static const MkKind MKK[NMKK] = {                                   /* el -1: an
 /* the World Editor's PLAY, for testing (docs/PLAN-side.md, 2j): set by crawl_play_debug before a run begins, never by the game itself.
  * rank: every line's spell at this rank (0 off); invuln: nothing hurts; straight: no merchant first, and the controls yours at once
  * (no title); level: the Level of Atonement to begin at (0 off); took: straight has taken over */
-static struct { int rank, invuln, straight, level, took; } PDBG;
+static struct { int rank, invuln, straight, level, took, xmas; } PDBG;   /* xmas: 0 as the game decides, 1 Christmas on, 2 off (crawl_play_xmas) */
 static struct {
     int active, level, hp, treasure, souls;
     float soul_frac;

@@ -205,7 +205,7 @@ function exportText(m) {
         out.push(`ROW "${r}"`);
     }
     if (m.back && m.back !== 'FAR') out.push('BACK ' + m.back);
-    (m.layers || []).forEach(l => out.push(`LAYER ${l.piece} ${num(l.depth)} ${l.row | 0}` + (l.every != null && +l.every > 0 ? ' EVERY ' + sec(l.every) : '') + (l.shade != null && l.shade >= 0 ? ' SHADE ' + (l.shade | 0) : '')));
+    (m.layers || []).forEach(l => out.push(`LAYER ${l.piece} ${num(l.depth)} ${l.row | 0}` + (l.every != null && +l.every > 0 ? ' EVERY ' + sec(l.every) : '') + (l.shade != null && l.shade >= 0 ? ' SHADE ' + (l.shade | 0) : '') + (l.front ? ' FRONT' : '')));
     (m.cuts || []).forEach(c => { if (CUTTABLE.has(m.grid[c.y * m.w + c.x])) out.push(`CUT ${c.x} ${c.y} ${c.l} ${c.r}${c.ceil ? ' CEIL' : ''}`); });
     m.things.forEach(t => { if (!(defaultFall(t) && falls.has(t.x + ',' + t.y))) out.push(line(t)); });
     (m.trigs || []).forEach(g => out.push(trigLine(g)));
@@ -278,7 +278,9 @@ function parse(text, kindIds, tuneNames) {
             if (!PIECES.includes(w[1]) || w.length < 4) return bad('LAYER wants ARCHES, PILLARS, CHAINS, WEBS, MIST or ROOTS, a depth and a row');
             const l = { piece: w[1], depth: fv[2], row: iv[3], every: null, shade: -1 };
             for (let i = 4; i + 1 < w.length; i++) { if (w[i] === 'EVERY') l.every = parseFloat(w[++i]); else if (w[i] === 'SHADE') l.shade = parseInt(w[++i], 10); }
-            if (!(l.depth >= 0.05 && l.depth <= 0.95)) return bad("a layer's depth is 0.05 to 0.95 of the play's pace");
+            if (w.slice(4).includes('FRONT')) l.front = true;   /* before the play: black, quicker than it */
+            if (l.front && !(l.depth >= 1.05 && l.depth <= 3)) return bad('a layer in front goes 1.05 to 3 times the play\'s pace');
+            if (!l.front && !(l.depth >= 0.05 && l.depth <= 0.95)) return bad("a layer's depth is 0.05 to 0.95 of the play's pace");
             if (!(l.row >= 0 && l.row <= m.h)) return bad("a layer's row is in the map");
             if (l.every != null && !(l.every >= 1 && l.every <= 64)) return bad("a layer's pieces come every 1 to 64 tiles");
             if (!(l.shade >= -1 && l.shade <= 9)) return bad("a layer's shade is 0 to 9");

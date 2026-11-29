@@ -554,7 +554,7 @@ function draw() {
   if (T.marks) (m.layers || []).forEach((l, i) => {   /* BEHIND: each layer's row, and what it holds (those sharing a row stacked) */
     const yy = l.row * z, nth = onRow[l.row + (SC.HANGS.has(l.piece) ? 'h' : 's')] = (onRow[l.row + (SC.HANGS.has(l.piece) ? 'h' : 's')] || 0) + 1; g.strokeStyle = 'rgba(143,198,220,0.8)'; g.setLineDash([8, 5]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(W, yy); g.stroke(); g.setLineDash([]);
     const sx = $('sdScroll').scrollLeft; g.fillStyle = '#8fc6dc'; g.font = Math.max(11, z * 0.45) + 'px VT323, monospace';
-    g.fillText(`${i + 1} ${SC.PIECE_NAMES[l.piece].toUpperCase()} ${(+l.depth).toFixed(2)} ${SC.HANGS.has(l.piece) ? 'HANGING' : 'STANDING'}`, sx + 6, yy + (SC.HANGS.has(l.piece) ? z * 0.6 + (nth - 1) * z * 0.5 : -4 - (nth - 1) * z * 0.5));
+    g.fillText(`${i + 1} ${SC.PIECE_NAMES[l.piece].toUpperCase()} ${(+l.depth).toFixed(2)} ${SC.HANGS.has(l.piece) ? 'HANGING' : 'STANDING'}${l.front ? ' IN FRONT' : ''}`, sx + 6, yy + (SC.HANGS.has(l.piece) ? z * 0.6 + (nth - 1) * z * 0.5 : -4 - (nth - 1) * z * 0.5));
   });
   drawPreview(z);                                  /* PREVIEW (2e) */
   const hl = T.hl && T.hl.at;
@@ -826,11 +826,12 @@ function paneBehind() {                            /* what is behind (2n): the f
     <p class="note">Seen wherever the dark is painted, at half the play's pace; the back wall stands in front of it.</p>
     ${L.map((l, i) => `<div class="well" style="padding:6px;display:flex;flex-direction:column;gap:4px">
       <div class="row"><select data-lp="${i}">${SC.PIECES.map(p => opt(p, SC.PIECE_NAMES[p], l.piece)).join('')}</select><button class="btn warn" data-ldel="${i}" type="button">REMOVE</button></div>
-      <div class="row"><label>Depth</label><input type="range" data-ld="${i}" min="0.05" max="0.95" step="0.05" value="${l.depth}" style="flex:1"><span class="num">${(+l.depth).toFixed(2)}</span></div>
+      <div class="row"><label><input type="checkbox" data-lf="${i}"${l.front ? ' checked' : ''}> In front of the play: black, quicker than it</label></div>
+      <div class="row"><label>${l.front ? 'Pace' : 'Depth'}</label><input type="range" data-ld="${i}" min="${l.front ? 1.05 : 0.05}" max="${l.front ? 3 : 0.95}" step="0.05" value="${l.depth}" style="flex:1"><span class="num">${(+l.depth).toFixed(2)}</span></div>
       <div class="row"><label>Row</label><input type="number" data-lr="${i}" min="0" max="${m.h}" value="${l.row}"><label>Every</label><input type="number" data-le="${i}" min="0" max="64" step="0.5" value="${l.every == null ? 0 : l.every}"><label>Shade</label><input type="number" data-ls="${i}" min="-1" max="9" value="${l.shade == null ? -1 : l.shade}"></div>
     </div>`).join('')}
     ${L.length < SC.MAX_LAYERS ? '<div class="row"><button class="btn" id="pAddLayer" type="button">ADD A LAYER</button></div>' : ''}
-    <p class="note">Layers of pieces between the background and the back wall, behind all that is played, ${SC.MAX_LAYERS} at the most. Depth: the share of the play's pace it scrolls at, 0.1 far and slow, 0.9 near. Row: arches, pillars and mist stand on its top edge (give the floor's row); chains, cobwebs and roots hang from it (give the first open row under the roof). Every: tiles from one piece to the next, 0 its own. Shade: 0 the lightest, 9 the darkest, -1 by its depth. BEHIND, above the map, marks their rows; PLAY shows them.</p>`;
+    <p class="note">Layers of pieces between the background and the back wall, behind all that is played, ${SC.MAX_LAYERS} at the most; or, ticked, before it, as black silhouettes going by quicker than the play (pace 1.05 to 3), thinned about the caster so it is never lost behind them. Depth: the share of the play's pace it scrolls at, 0.1 far and slow, 0.9 near. Row: arches, pillars and mist stand on its top edge (give the floor's row); chains, cobwebs and roots hang from it (give the first open row under the roof). Every: tiles from one piece to the next, 0 its own. Shade: 0 the lightest, 9 the darkest, -1 by its depth. BEHIND, above the map, marks their rows; PLAY shows them.</p>`;
 }
 function wirePassage() {
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
@@ -847,7 +848,9 @@ function wirePassage() {
   document.querySelectorAll('#sdPane [data-ldel]').forEach(el => el.addEventListener('click', () => change(() => { L().splice(+el.dataset.ldel, 1); })));
   document.querySelectorAll('#sdPane [data-ld]').forEach(el => {
     el.addEventListener('input', e => { el.nextElementSibling.textContent = (+e.target.value).toFixed(2); });
-    el.addEventListener('change', e => change(() => { L()[+el.dataset.ld].depth = Math.max(0.05, Math.min(0.95, +e.target.value)); })); });
+    el.addEventListener('change', e => change(() => { const l = L()[+el.dataset.ld]; l.depth = l.front ? Math.max(1.05, Math.min(3, +e.target.value)) : Math.max(0.05, Math.min(0.95, +e.target.value)); })); });
+  document.querySelectorAll('#sdPane [data-lf]').forEach(el => el.addEventListener('change', e => change(() => { const l = L()[+el.dataset.lf];
+    l.front = e.target.checked || undefined; l.depth = l.front ? 1.5 : 0.5; })));
   document.querySelectorAll('#sdPane [data-lr]').forEach(el => el.addEventListener('change', e => change(() => { L()[+el.dataset.lr].row = Math.max(0, Math.min(T.map.h, +e.target.value | 0)); })));
   document.querySelectorAll('#sdPane [data-le]').forEach(el => el.addEventListener('change', e => change(() => { const v = +e.target.value; L()[+el.dataset.le].every = v > 0 ? Math.max(1, Math.min(64, v)) : null; })));
   document.querySelectorAll('#sdPane [data-ls]').forEach(el => el.addEventListener('change', e => change(() => { L()[+el.dataset.ls].shade = Math.max(-1, Math.min(9, +e.target.value | 0)); })));
