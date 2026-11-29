@@ -79,6 +79,10 @@ enum {
     T_PLATE, T_PLATE_DOWN,                        /* an event's pressure plate (docs/PLAN-events.md, the owner's sheet): up, and pressed; laid
                                                      over the cell's own floor (C_CLEAR where it shows) */
     T_BARRED, T_UNBARRED,                         /* a drawn level's barred door (B): the run's own door (T_RDOOR) barred, and unbarred */
+    T_XSTONE,                                     /* Christmas (docs/PLAN-christmas.md): the stone a plain torch wall's wreath hangs on */
+    T_WREATH,                                     /* the wreaths for the wall torches: four kinds, three frames lit, as overlays */
+    T_WREATH_UL = T_WREATH + 12,                  /* and each as an event leaves a torch: guttering (two frames), snuffed, cold (UL_*) */
+    T_WREATH_LAST = T_WREATH_UL + 15,
     NTEX
 };
 _Static_assert(NTEX <= 256, "a face's overlay (Cell.fover) is a byte");
@@ -348,6 +352,8 @@ enum {
     /* small things that move (docs/PLAN-vermin.md): the skull hopper settled and leaping, the bile leech lying and leaping, the coin
      * crab still (a coin) and running */
     SP_HOP_A, SP_HOP_B, SP_LEECH_A, SP_LEECH_B, SP_CRAB_COIN, SP_CRAB_A, SP_CRAB_B,
+    SP_PRESENT0, SP_PRESENT4 = SP_PRESENT0 + 4, SP_PRESENT0B,   /* Christmas (docs/PLAN-christmas.md): the gold's five ranks as presents, the coins' second frame */
+    SP_XTREE, SP_XTREE_LAST = SP_XTREE + 3,      /* and the trees: the Ossuary Fir, the Mourning Yew, two frames each */
     NSPR
 };
 
@@ -466,6 +472,14 @@ extern const char *const PZ_MARKS[16][7];       /* the marks carved on puzzles' 
 extern const signed char LAMP_BOWL[6][2];       /* where the Lampstand's bowls sit on its sprite, by EL_* */
 int crawl_lamp_flame(int dx, int dy, int rank, float t, int seed);   /* a bowl's flame: its ramp's step there (0 none) */
 void crawl_art_init(void);                      /* builds everything once */
+/* Christmas (docs/PLAN-christmas.md): on through December, or as the title's HELP sets it. The one flag the art and the game
+ * read; set by the game (xmas_refresh), never saved in a grave. */
+extern int crawl_xmas;
+#define XMAS_KIND(mx, my) ((int)(((uint32_t)(mx) * 374761393u + (uint32_t)(my) * 668265263u) >> 13 & 3))   /* a sconce's wreath, at random by its place */
+void crawl_xmas_hat(uint8_t *b, int W, int H, float cx, float by, float w, float h, int flop, float bounce, float lift, const EyeAt *keep);   /* a Santa hat into a row-major canvas: cuff's middle cx, its foot by */
+void crawl_xmas_tree(uint8_t *buf, int w, int h, float s, int tree, int frame);   /* a tree (0 to 3; the game's 2 and 3) into a row-major canvas */
+void crawl_xmas_pile(uint8_t *out, int k, int frame);   /* rank k's pile of presents into a 64-by-64 row-major canvas */
+void crawl_xmas_wreath(uint8_t *buf, int w, int h, float s, float cx, float cy, int kind, int st, int frame);   /* a wreath into any row-major canvas: st 0 lit .. 3 cold */
 void crawl_art_level(int level);                /* that level's palette, ruin and rot (call after init) */
 enum { PT_NONE, PT_BACKROOMS, PT_SEVERANCE };   /* a pocket's theme */
 void crawl_art_theme(int theme, int level);     /* the palette inside a pocket of that theme, or the level's again */

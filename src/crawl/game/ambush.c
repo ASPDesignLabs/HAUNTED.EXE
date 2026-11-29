@@ -141,7 +141,7 @@ static int amb_make(int r, const int16_t ds[MAPN][MAPN]) {
         int ex = ix + (ix - ox), ey = iy + (iy - oy);
         if (!in_room(R, ex, ey) || G.map[ey][ex].kind != K_FLOOR) { ex = ix; ey = iy; }
         a->eyes = G.ndecos + 1;
-        G.decos[G.ndecos++] = (Deco){ ex + 0.5f, ey + 0.5f, 0.0f, SP_SIGN_EYES, 1, 0 };
+        G.decos[G.ndecos++] = (Deco){ ex + 0.5f, ey + 0.5f, 0.0f, SP_SIGN_EYES, 1, 0, 0.0f, 0 };
     }
     G.namb++;
 #ifdef CRAWL_DEBUG

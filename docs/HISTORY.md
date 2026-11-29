@@ -470,3 +470,12 @@ it was to go out "The Antechamber" had taken that number from main, so it was me
 **1.0.0b21.12**, "The Dead's Gallery", 26 November 2026: the dead in a side passage each their own way, warned blows, the skeletons' bones slowed and raised to be stepped from, and hits by pixel, not box (docs/PLAN-side.md, 2h; `game/side_dead.c`); a fifth passage built in to meet them, and `?side=n` on the browser's page to walk a passage, since none is in the released levels yet. At the owner's word after trying the passage in an artifact. Built on `claude/vibrant-knuth-bto34b`, squashed onto 1.0.0b21.11 for main. Harness only.
 
 **1.0.0b21.13**, "Where Am I", 28 November 2026: the owner's passage *WhereAmI* in the crypt, from their redrawn level 2, and the dream taught to ride lifts and to jump no further than a passage's own moves (docs/PLAN-side.md, session 9); the builder's kit (2i); small things that move, the three new kinds in `LG_REC2` and the crab on crypt levels (docs/PLAN-vermin.md); a passage's own floating panels and PLAY's testing options (2j); slopes (2k); vermin on slopes and spikes every way (2l). The kit and the slopes, spikes and small things are for drawn passages only. Built on `claude/vibrant-knuth-bto34b`, squashed onto 1.0.0b21.12 for main. Harness only.
+
+**1.0.0b21.14**, "The Dead Keep Christmas", 29 November 2026: Christmas in the crypt (docs/PLAN-christmas.md), on through December by
+the clock or as the title's HELP sets it. Every wall torch a wreath with a candle (four, at random), the gold as piles of presents by rank,
+Santa hats on the skeletons, guards and knights (falling after them onto their bones), the merchant and the passages' rats, two candlelit
+trees a level, solid, and snow in the side passages; for the World Editor trees laid by hand and falling snow in passages. Every piece went
+to the owner as a sheet first (the trees three times, the hats four, the wreaths and presents twice) and is drawn by the code that drew
+them. Built on `claude/youthful-volta-ew4ys6`, with main's 1.0.0b21.13 merged in. Harness only; the testing kept light at the owner's
+word (the trees' bearing on the balance on two seeds only).
+

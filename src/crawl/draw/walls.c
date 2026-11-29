@@ -60,6 +60,8 @@ static void render_walls(Frame *f, float dx, float dy, float plx, float ply, flo
                                            : T_FEAT + F1_TORCH + torch_frame(mx, my, tframe);
                 }
                 if (tex == T_TORCH0) tex = T_TORCH0 + torch_frame(mx, my, tframe);
+                if (crawl_xmas && tex >= T_TORCH0 && tex <= T_TORCH2 && over < 0) { over = T_FEAT + F1_TORCH + (tex - T_TORCH0); tex = T_XSTONE; }   /* Christmas: a wreath on the stone */
+                over = xmas_over(over, mx, my);
                 if (tex == T_EXIT0) tex = boss_sealed() ? T_GATE : G.exit_open > 0.3f ? T_EXIT_OPEN : T_EXIT0 + ((int)(G.t * 2.5) & 1);   /* barred while a boss lives */
                 if (tex == T_VISPORT0) tex = T_VISPORT0 + (PK.vis_used[PK.chain] ? 0 : ((int)(G.t * 5.0) & 3));
                 if (tex == T_PORTAL0) tex = T_PORTAL0 + ((int)(G.t * 3.0) & 3);   /* the Accursed Portal, turning */
@@ -191,8 +193,9 @@ static void render_walls(Frame *f, float dx, float dy, float plx, float ply, flo
 
 /* alpha < 1: dithered see-through. remap: the ramp R_PURPLE turns into. flags: how it is drawn.
  * lut: a creature's rank, recolouring its body (crawl_rank_lut) */
+/* hat: Christmas's Santa hat on it (render_hat), 1 worn, 2 fallen (hu its seconds since); hkind its kind; hb its tail's bounce */
 typedef struct { float x, y, z, depth; int spr; float alpha, twinkle, scale; int remap, flags; float sway; const uint8_t *lut; int glint; float web, mg; int mgw;
-                 int eye, etype, erank, estate; const uint8_t *ov; float vap; int ecol, ward, mflag, skit; const uint8_t *cold; } Draw;   /* cold: three left's flame (tl_lut), a light prop's; ecol: 1 + EC_*, its eyes' colour whatever its rank; mflag: a
+                 int eye, etype, erank, estate; const uint8_t *ov; float vap; int ecol, ward, mflag, skit; const uint8_t *cold; int hat, hkind; float hb, hu; } Draw;   /* cold: three left's flame (tl_lut), a light prop's; ecol: 1 + EC_*, its eyes' colour whatever its rank; mflag: a
                                                                                                 mouse carrying word, its mark over it (docs/PLAN-mice.md);
                                                                                                 skit: 1 + the wall spider painted on the stone */   /* ov: its rank's dressing (crawl_dress);
                                                                                                 vap: its spirit vapour, 0 none, 1 full */   /* eye: a creature's eyes go on after it (render_eyes), as its kind, rank and state */   /* mg: the hidden

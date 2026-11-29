@@ -98,7 +98,7 @@ static int pick_rtype(int w, int h) {
 }
 
 static void add_deco_ex(float x, float y, int spr, int nfr, int flags) {
-    if (G.ndecos < MAXDECO) G.decos[G.ndecos++] = (Deco){ x, y, rndf() * 10.0f, spr, nfr, flags };
+    if (G.ndecos < MAXDECO) G.decos[G.ndecos++] = (Deco){ x, y, rndf() * 10.0f, spr, nfr, flags, 0.0f, 0 };
 }
 static void add_deco(float x, float y, int spr) {
     add_deco_ex(x, y, spr, 1, spr == SP_CHAINS ? DF_SWAY : 0);
@@ -197,7 +197,7 @@ static int drawn_torches(void);                                    /* the owner'
  * chandelier (the three hanging) or a lantern (the cage) till their sheet is approved. Here, not in drawn.c, so that the generator's
  * own light props can be noted by style as they are laid (gen_level.c), for the editor's listing and for a drawing that has its own. */
 enum { DL_CHANDELIER, DL_LANTERN, DL_CANDLESTAND, DL_BRAZIER, DL_MINELAMP, DL_CRYSTALS, DL_FIREPIT, DL_MAGMA, DL_TOTEM,
-       DL_CORONA, DL_SANCTUARY, DL_BONES, DL_CAGE, NDL };
+       DL_CORONA, DL_SANCTUARY, DL_BONES, DL_CAGE, DL_XTREE_OSSUARY, DL_XTREE_YEW, NDL };   /* the last two: Christmas's trees (docs/PLAN-christmas.md) */
 typedef struct { int style, x, y; } DrawnLight;
 #define GLP_MAX 96
 static struct { int n; struct { int style, x, y, deco, light, kind0; } p[GLP_MAX]; } GLP;   /* the generator's light props laid on this

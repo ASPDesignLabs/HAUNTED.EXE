@@ -43,6 +43,9 @@ static void update_mob(Mob *m, float dt) {
         if (m->t >= dur) {
             int di = G.ndecos;
             if (KINDS[m->type].remains >= 0) add_deco(m->x, m->y, KINDS[m->type].remains);
+            if (G.ndecos > di && (m->type == MOB_SKEL || m->type == MOB_SHIELD || m->type == MOB_KNIGHT)) {   /* its bones keep its hat (drawing only) */
+                G.decos[di].born = (float)G.t; G.decos[di].hat = 1 + m->type;
+            }
             if (G.ndecos > di && !m->ally && !m->boss) note_remains(m, di);   /* for Grave Call */
             m->alive = 0;
         }

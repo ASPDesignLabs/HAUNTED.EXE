@@ -10,11 +10,11 @@ const CUTTABLE = new Set(['#', '%', 'S']);                   /* what a slope is 
 const TILE_NAMES = { '#': 'Stone', '%': 'Brick', ',': 'Back wall', '.': 'The dark', '=': 'Ledge', '^': 'Spikes', '~': 'Standing poison', S: 'Wet slate', W: 'Cobweb',
   v: 'Spikes down', '<': 'Spikes left', '>': 'Spikes right', '*': 'Spiked block' };   /* spikes every way, and the block (2l) */
 const KINDS = ['door', 'plat', 'fall', 'flow', 'mob', 'gold', 'key', 'life', 'switch', 'torch', 'gate', 'plate', 'zone', 'current', 'haz', 'ledge', 'power',
-               'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt', 'vermin'];
+               'chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt', 'vermin', 'snow', 'tree'];
 const OPS = { door: 'DOOR', plat: 'PLAT', fall: 'FALL', flow: 'FLOW', mob: 'MOB', gold: 'GOLD', key: 'KEY', life: 'LIFE', switch: 'SWITCH', torch: 'TORCH',
               gate: 'GATE', plate: 'PLATE', zone: 'ZONE', current: 'CURRENT', haz: 'HAZ', ledge: 'LEDGE', power: 'POWER',
               chain: 'CHAIN', spring: 'SPRING', crack: 'CRACK', stone: 'STONE', bell: 'BELL', ghost: 'GHOST', press: 'PRESS', tomb: 'TOMB', belt: 'BELT',
-              vermin: 'VERMIN' };
+              vermin: 'VERMIN', snow: 'SNOW', tree: 'TREE' };
 /* small things that move (docs/PLAN-vermin.md): vermin, a rat or a spiderling, are not kinds; a coin crab's way is its cells (CPATH) */
 /* slopes (docs/PLAN-side.md, 2k): a stone tile cut to a wedge, l and r its height at each edge (0..16 within it; past it for two in one).
  * Each grade's pieces in the order a ramp is laid, rising rightward; rising leftward the same mirrored. CEIL hangs it from a roof */
@@ -25,7 +25,9 @@ const GRADES = { 'G2': { name: 'Two in one', segs: [[0, 32], [-16, 16]], says: '
 const gradeSegs = (g, left) => { const s = (GRADES[g] || GRADES.G45).segs.map(([l, r]) => left ? [r, l] : [l, r]); return left && s.length > 1 && g !== 'G2' ? s.reverse() : s; };   /* rising leftward: mirrored, laid left to right */
 const VERMIN = ['RAT', 'LING'], VERMIN_NAMES = { RAT: 'A rat', LING: 'A spiderling' }, CPC_MAX = 512, SPAN_OWN = 4;
 const NEED = { door: 4, plat: 8, fall: 3, flow: 7, mob: 4, gold: 4, key: 4, life: 3, switch: 4, torch: 3, gate: 5, plate: 3, zone: 5, current: 8, haz: 4, ledge: 4, power: 4,
-               chain: 4, spring: 3, crack: 5, stone: 6, bell: 3, ghost: 5, press: 5, tomb: 3, belt: 6, vermin: 4 };
+               chain: 4, spring: 3, crack: 5, stone: 6, bell: 3, ghost: 5, press: 5, tomb: 3, belt: 6, vermin: 4, snow: 6, tree: 4 };
+/* Christmas (docs/PLAN-christmas.md): snow falling in a box, over the back wall (FALL) or through it onto a night sky (SKY), in any
+   month; a tree on the back wall, only while Christmas is on */
 /* the builder's kit (the owner, 27 November; the game's side_kit.c): what each is, for the pane */
 const KIT_SAYS = {
   chain: 'A chain hanging down from here: up beside it takes it, up and down climb it, jump lets go the way pressed. OFF at the start: hauled up till a trigger drops it (ON).',
@@ -126,6 +128,8 @@ function line(t) {
     case 'key': p.push(t.c | 0); break;
     case 'switch': p.push(t.thing == null ? -1 : t.thing | 0); if (t.toggle) p.push('TOGGLE'); if (+t.timer > 0) p.push('TIMER', sec(t.timer)); break;
     case 'ledge': p.push(t.w | 0); break;
+    case 'snow': p.push(t.w | 0, t.h | 0, t.sky ? 'SKY' : 'FALL'); break;
+    case 'tree': p.push(t.yew ? 'YEW' : 'OSSUARY'); break;
     case 'power': p.push(t.kind || 'RAPID', sec(t.secs || POWER_SECS)); break;
     case 'gate': p.push(t.w | 0, t.h | 0); if (t.open) p.push('OPEN'); break;
     case 'chain': p.push(t.h | 0); break;
@@ -328,6 +332,14 @@ function parse(text, kindIds, tuneNames) {
         case 'ledge':
             t.w = iv[3]; if (!(t.w >= 1 && t.x + t.w <= m.w)) return bad('a ledge runs off the map');
             break;
+        case 'snow':
+            t.w = iv[3]; t.h = iv[4]; t.sky = w[5] === 'SKY';
+            if (w[5] !== 'SKY' && w[5] !== 'FALL') return bad('snow is FALL or SKY: ' + w[5]);
+            if (!(t.w >= 1 && t.h >= 1 && t.x + t.w <= m.w && t.y + t.h <= m.h)) return bad("snow's box is outside the map");
+            break;
+        case 'tree':
+            t.yew = w[3] === 'YEW'; if (w[3] !== 'YEW' && w[3] !== 'OSSUARY') return bad('a tree is OSSUARY or YEW: ' + w[3]);
+            break;
         case 'power':
             t.kind = w[3]; if (!POWERS.includes(t.kind)) return bad('a powerup is RAPID, MIGHT or WARD: ' + t.kind);
             t.secs = w.length > 4 && parseFloat(w[4]) > 0 ? parseFloat(w[4]) : POWER_SECS;
@@ -528,6 +540,8 @@ function label(t, kinds) {
     case 'ledge': return `A ledge, ${t.w} wide${t.stopped ? ', off at the start' : ''}`;
     case 'power': return `${POWER_NAMES[t.kind] || 'A powerup'}, ${t.secs || POWER_SECS} s`;
     case 'torch': return 'A torch';
+    case 'snow': return t.sky ? `Snow from an open sky, ${t.w} by ${t.h}` : `Snow falling, ${t.w} by ${t.h}`;
+    case 'tree': return t.yew ? 'A Christmas tree: the Mourning Yew' : 'A Christmas tree: the Ossuary Fir';
     case 'gate': return `A gate, ${t.w} by ${t.h}${t.tag ? ': ' + t.tag : ''}`;
     case 'plate': return 'A pressure plate' + (t.tag ? ': ' + t.tag : '');
     case 'zone': return 'An unseen zone' + (t.tag ? ': ' + t.tag : '');

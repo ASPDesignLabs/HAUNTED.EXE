@@ -1662,6 +1662,8 @@ static int b_wall_tex(int cell, int left, int texx, int texy, float t) {   /* a 
     if (left && k == 2) over = T_FEAT + F1_NICHE;
     if (!left && k == 0) over = T_FEAT + F1_SLAB;
     if (!left && k == 1 && (cell / B_PERIOD) % 2) over = T_FEAT + F1_BANNER;
+    if (crawl_xmas && over >= T_FEAT + F1_TORCH && over < T_FEAT + F1_TORCH + 3)   /* Christmas: the torches wreaths, at random by the cell */
+        over = T_WREATH + XMAS_KIND(cell, left) * 3 + (over - T_FEAT - F1_TORCH);
     if (over >= 0) { uint8_t o = crawl_tex[over][texx * TS + texy]; if (o != C_CLEAR) c = o; }
     return c;
 }

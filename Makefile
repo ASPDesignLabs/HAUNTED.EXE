@@ -126,6 +126,26 @@ UI_SRC   = src/art/crawl_ui.c src/art/ui_art.c src/core/gfx.c src/crawl/crawl_tu
 build/torchmock: $(call objs,rel,$(ART_SRC) tools/torchmock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
 
+# Santa hats pinned from the eyes' record (docs/PLAN-christmas.md, a draft): build/hatmock out.png
+build/hatmock: $(call objs,rel,$(ART_SRC) tools/hatmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
+# wreaths for the wall torches (docs/PLAN-christmas.md, a draft): build/wreathmock out.png
+build/wreathmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/wreathmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
+# presents for the gold (docs/PLAN-christmas.md, a draft): build/presentmock out.png
+build/presentmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/presentmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
+# snow for the side passages (docs/PLAN-christmas.md, a draft): build/snowmock out.png
+build/snowmock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/snowmock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
+# Christmas trees for the owner's look (a draft, not in the game): build/treemock out.png
+build/treemock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/treemock.c)
+	gcc $(CFLAGS) -o $@ $^ -lm -lz
+
 # the side passages' draft art as a sheet (docs/PLAN-side.md, step 1): build/sidemock out.png   /* side (PLAN-side) */
 build/sidemock: $(call objs,rel,$(ART_SRC) src/art/side_art.c tools/sidemock.c)
 	gcc $(CFLAGS) -o $@ $^ -lm -lz
