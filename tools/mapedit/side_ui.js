@@ -119,6 +119,224 @@ const PROTO = {
 };
 const KIT = ['chain', 'spring', 'crack', 'stone', 'bell', 'ghost', 'press', 'tomb', 'belt'];
 
+/* ---- the tools (the owner, 29 November): six categories, each a pop-out; families of one tool whose form changes when a placed one is
+ * clicked again (or R before placing); a pick from the map; a bank of nine ---- */
+function rotIcon(base, a) { return icon(x => { x.translate(8, 8); x.rotate(a); x.drawImage(base, -8, -8); }); }
+function arrowIcon(base, dx, dy) { return icon(x => { x.drawImage(base, 0, 0); x.strokeStyle = '#e9c24c'; x.fillStyle = '#e9c24c'; x.lineWidth = 2; x.beginPath(); x.moveTo(8 - dx * 5, 13 - dy * 5); x.lineTo(8 + dx * 5, 13 + dy * 5); x.stroke(); x.fillRect(8 + dx * 6 - 2, 13 + dy * 6 - 2, 4, 4); }); }
+const WAY_ANG = { E: 0, NE: -Math.PI / 4, N: -Math.PI / 2, NW: -3 * Math.PI / 4, W: Math.PI, SW: 3 * Math.PI / 4, S: Math.PI / 2, SE: Math.PI / 4 };
+const SPIKE_SAYS = { '^': 'Spikes up from a floor: harm to what stands in them.', v: 'Spikes down from a roof: paint them under stone; harm to a head that rises into them.',
+  '<': 'Spikes pointing left, out of a wall on their right: paint them beside the wall.', '>': 'Spikes pointing right, out of a wall on their left: paint them beside the wall.',
+  '*': 'A spiked block: stone, solid, with points on every side; harm from whichever side it is touched.' };
+const way8 = (k, p, base, extra) => SC.WAYS8.map(w => ({ label: SC.WAY_NAMES[w], set: Object.assign({ way: w }, extra || {}), icon: () => rotIcon(base(), WAY_ANG[w]) }));
+const FAMS = {      /* forms: label, icon (made once), set (what a click on a placed one changes), extra (only when laid), p (its PROTO), is (it matches) */
+  spikes: { label: 'Spikes', tile: true, forms: ['^', 'v', '<', '>', '*'].map(ch => ({ label: SC.TILE_NAMES[ch], ch, icon: () => TILE[ch], hint: SPIKE_SAYS[ch] })) },
+  jut: { label: 'Spikes that jut', k: 'jut', p: 'jutN', forms: [['N', 'from the floor', 0, {}], ['S', 'from a roof', Math.PI, { inn: 0, step: 0.35 }], ['W', 'out of a wall, pointing left', -Math.PI / 2, { inn: 1 }], ['E', 'out of a wall, pointing right', Math.PI / 2, { inn: 1 }]]
+    .map(([w, l, a, ex]) => ({ label: l, set: { way: w }, extra: ex, icon: () => rotIcon(ICON.jut, a) })) },
+  spout: { label: 'Fire spout', k: 'spout', p: 'spout', forms: [...way8('spout', 'spout', () => ICON.spout, { aim: 0 }).map(f => Object.assign(f, { is: t => !(+t.aim > 0) && t.way === f.set.way })),
+    { label: 'aimed at the caster', set: { aim: 8 }, is: t => +t.aim > 0, icon: () => ICON.spoutaim }] },
+  flame: { label: 'Flamethrower', k: 'flame', p: 'flame', forms: SC.WAYS4.map(w => ({ label: SC.WAY_NAMES[w], set: { way: w }, icon: () => rotIcon(ICON.flame, WAY_ANG[w]) })) },
+  bellows: { label: 'Bellows', k: 'bellows', p: 'bellows', forms: way8('bellows', 'bellows', () => ICON.bellows) },
+  door: { label: 'Doorway', k: 'door', forms: [{ label: 'a doorway', p: 'door', set: { goal: false }, icon: () => ICON.door }, { label: 'the goal', p: 'goal', set: { goal: true }, icon: () => ICON.goal }] },
+  plat: { label: 'Platform', k: 'plat', forms: [{ label: 'back and forth', p: 'plat', set: { dx: 1, dy: 0 }, is: t => t.dy === 0, icon: () => arrowIcon(ICON.plat, 1, 0) }, { label: 'a lift, up and down', p: 'lift', set: { dx: 0, dy: -1 }, is: t => t.dy !== 0, icon: () => arrowIcon(ICON.plat, 0, -1) }] },
+  belt: { label: 'Bone-mill belt', k: 'belt', p: 'belt', forms: [{ label: 'running east', set: { dir: 1 }, icon: () => arrowIcon(ICON.belt, 1, 0) }, { label: 'running west', set: { dir: -1 }, icon: () => arrowIcon(ICON.belt, -1, 0) }] },
+  current: { label: 'Water', k: 'current', forms: [{ label: 'water', p: 'current', set: { poison: false }, is: t => !t.poison, icon: () => ICON.current }, { label: 'poisoned', p: 'pcurrent', set: { poison: true }, is: t => !!t.poison, icon: () => ICON.pcurrent }] },
+  switch: { label: 'Switch', k: 'switch', forms: [{ label: 'thrown by hand', p: 'switch', set: { timer: 0 }, is: t => !(+t.timer > 0), icon: () => ICON.switch }, { label: 'timed: goes back by itself', p: 'tswitch', set: { timer: 8 }, is: t => +t.timer > 0, icon: () => arrowIcon(ICON.switch, 1, 0) }] },
+  stone: { label: 'Bell stones', k: 'stone', forms: [{ label: 'set A, standing', p: 'stoneA', set: { set: 'A' }, icon: () => ICON.stoneA }, { label: 'set B, sunk', p: 'stoneB', set: { set: 'B' }, icon: () => ICON.stoneB }] },
+  gold: { label: 'Gold', k: 'gold', p: 'gold', forms: SC.GOLD.map(it => ({ label: GOLD_NAMES[it].toLowerCase(), set: { it }, icon: () => ICON.gold })) },
+  key: { label: 'Key', k: 'key', p: 'key', forms: [0, 2, 1].map(c => ({ label: SC.KEYS[c].toLowerCase(), set: { c }, icon: () => ICON['key' + c] })) },
+  power: { label: 'Powerup', k: 'power', p: 'power', forms: SC.POWERS.map(k => ({ label: SC.POWER_NAMES[k].toLowerCase(), set: { kind: k }, icon: () => ICON['power_' + k] })) },
+  vermin: { label: 'Vermin', k: 'vermin', forms: [{ label: 'a rat', p: 'rat', set: { what: 'RAT' }, icon: () => ICON.rat }, { label: 'a spiderling', p: 'ling', set: { what: 'LING' }, icon: () => ICON.ling }] },
+  snow: { label: 'Snow', k: 'snow', forms: [{ label: 'falling over the wall', p: 'snow', set: { sky: false }, icon: () => ICON.snow }, { label: 'from an open sky', p: 'snowsky', set: { sky: true }, icon: () => ICON.snow }] },
+  tree: { label: 'Christmas tree', k: 'tree', forms: [{ label: 'the Ossuary Fir', p: 'tree', set: { yew: false }, icon: () => ICON.tree }, { label: 'the Mourning Yew', p: 'treeyew', set: { yew: true }, icon: () => ICON.tree }] },
+};
+Object.values(FAMS).forEach(F => F.forms.forEach(f => { f.ic = f.icon(); }));
+const famIndex = (F, t) => Math.max(0, F.forms.findIndex(f => (f.is ? f.is(t) : Object.entries(f.set).every(([k, v]) => t[k] === v))));
+const REG = {}, REG_ORDER = [];   /* every tool: id, its category and heading, label, icon, hint, the tool it arms; a family's id is fam:<name> */
+const CATS = [['build', 'BUILDING'], ['damage', 'DAMAGE'], ['logic', 'LOGIC'], ['collect', 'COLLECTABLES'], ['creatures', 'CREATURES'], ['dress', 'DRESSING']];
+function regTool(cat, sub, id, label, ic, tool, hint) { REG[id] = { id, cat, sub, label, ic, tool, hint }; REG_ORDER.push(id); }
+function regFam(cat, sub, name, hint) { const F = FAMS[name]; REG['fam:' + name] = { id: 'fam:' + name, cat, sub, label: F.label, fam: name, ic: F.forms[0].ic, hint }; REG_ORDER.push('fam:' + name); }
+function regAll() {
+  if (REG_ORDER.length) return;
+  const tile = (cat, sub, ch, hint) => regTool(cat, sub, 'tile:' + ch, SC.TILE_NAMES[ch], TILE[ch], { kind: 'tile', ch }, (hint || 'Paint ' + SC.TILE_NAMES[ch].toLowerCase() + '.') + ' Shift and drag for a box of it.');
+  const th = (cat, sub, p, label, ic, hint) => regTool(cat, sub, 'p:' + p, label, ic, { kind: 'thing', p }, hint);
+  ['#', '%', ',', '.', '='].forEach(ch => tile('build', 'Tiles', ch));
+  tile('build', 'Tiles', 'S', 'Paint wet slate: a floor slow to start on and slow to stop (TUNING: slate).');
+  tile('build', 'Tiles', 'W', 'Paint cobweb: it slows the caster and what flies through it (TUNING: web); fire burns it away.');
+  Object.keys(SC.GRADES).forEach(gr => { const G = SC.GRADES[gr]; regTool('build', 'Slopes', 'slope:' + gr, G.name, slopeIcon(gr), { kind: 'slope', g: gr },
+    `${G.name}: ${G.says} Click stone, brick or slate to cut it; click it again for the grade's next piece, and after its last, uncut. Drag left to right to lay a ramp piece by piece.`); });
+  regTool('build', 'Slopes', 'slope:none', 'Uncut', ICON.erase, { kind: 'slope', g: null }, 'Click a cut tile to make it whole again.');
+  regFam('damage', 'Spikes and poison', 'spikes', 'Spikes as tiles: click painted spikes again to turn them (up, down, left, right, the spiked block).');
+  tile('damage', 'Spikes and poison', '~', 'Paint standing poison: it bites while stood in.');
+  regFam('damage', 'Spikes and poison', 'jut', SC.DODGE_SAYS.jut + ' Click a placed one again to turn it.');
+  th('damage', 'Spikes and poison', 'flow', 'Poison flow', ICON.flow, 'A box the poison fills and drains on a clock. Click its top left tile.');
+  th('damage', 'Spikes and poison', 'press', 'Press', ICON.press, SC.KIT_SAYS.press + ' Click the top left tile of its slot.');
+  regFam('damage', 'Fire', 'spout', SC.DODGE_SAYS.spout + ' Click a placed one again to turn it, and past the eight ways, to aim it.');
+  th('damage', 'Fire', 'leap', 'Leaping fireball', ICON.leap, SC.DODGE_SAYS.leap);
+  th('damage', 'Fire', 'wheel', 'Fire wheel', ICON.wheel, SC.DODGE_SAYS.wheel + ' Click its hub.');
+  regFam('damage', 'Fire', 'flame', SC.DODGE_SAYS.flame + ' Click a placed one again to turn it.');
+  const runs = (E.DATA.hazards && E.DATA.hazards.fixed) || [], RUNS = ['THE CRYPTS', 'THE CATACOMBS', 'THE HOLLOWS', 'THE DEEP'];
+  runs.forEach((fixed, r) => [...fixed, ...(E.DATA.hazards.arise[r] || []), E.DATA.hazards.sapper[r]].filter(k => k && SC.HAZ_FAMILY[k]).forEach(k => {
+    if (!REG['haz:' + k]) regTool('damage', "The crypt's traps: " + RUNS[r].toLowerCase(), 'haz:' + k, SC.HAZ_NAMES[k] || k, ICON['haz_' + SC.HAZ_FAMILY[k]], { kind: 'thing', p: 'haz', hz: k },
+      `${SC.HAZ_NAMES[k]}: ${SC.FAMILY_SAYS[SC.HAZ_FAMILY[k]]}. Click a tile for it, then paint its cells.`); }));
+  regFam('logic', 'Ways', 'door', 'Click the tile a doorway stands on its foot in; it is two tiles high. Up goes through it. Click a placed one again for the goal.');
+  regFam('logic', 'Ways', 'plat', 'A platform that carries what stands on it; its way, distance and speed are in CHOSEN. Click a placed one again to make it a lift.');
+  th('logic', 'Ways', 'ledge', 'Switched ledge', ICON.ledge, 'A ledge a trigger lays and takes up: OFF at the start leaves it out till an ON.');
+  th('logic', 'Ways', 'fall', 'Falling block', ICON.fall, 'It shakes when stood on, falls, and comes back.');
+  th('logic', 'Ways', 'chain', 'Hanging chain', ICON.chain, SC.KIT_SAYS.chain + ' Click its top tile.');
+  th('logic', 'Ways', 'spring', 'Springboard', ICON.spring, SC.KIT_SAYS.spring);
+  regFam('logic', 'Ways', 'belt', SC.KIT_SAYS.belt + ' Click its left end, in the floor row; click a placed one again to turn it about.');
+  regFam('logic', 'Ways', 'current', 'Water running through a box: it carries what is loose and pushes the caster. Click a placed one again to poison it.');
+  regFam('logic', 'Ways', 'bellows', SC.DODGE_SAYS.bellows + ' Click a placed one again to turn it.');
+  regFam('logic', 'Controls', 'switch', "Thrown with Up; a trigger can listen to it, and it can fire the crypt's own triggers. Click a placed one again for a timed one.");
+  th('logic', 'Controls', 'plate', 'Pressure plate', ICON.plate, 'Pressed while the caster, or something loose, stands on it. Bind it in TRIGGERS.');
+  th('logic', 'Controls', 'zone', 'Unseen zone', ICON.zone, 'A box never seen: pressed while the caster is in it. Bind it in TRIGGERS.');
+  th('logic', 'Controls', 'gate', 'Gate', ICON.gate, 'Bars across a box, shut till a trigger opens them. Its size is in CHOSEN.');
+  th('logic', 'Controls', 'bell', 'Bell', ICON.bell, SC.KIT_SAYS.bell);
+  regFam('logic', 'Controls', 'stone', SC.KIT_SAYS.stone + ' Click a placed one again for the other set.');
+  th('logic', 'Controls', 'ghost', 'Ghost stone', ICON.ghost, SC.KIT_SAYS.ghost);
+  th('logic', 'Controls', 'crack', 'Cracked masonry', ICON.crack, SC.KIT_SAYS.crack);
+  th('logic', 'Controls', 'tomb', 'Sarcophagus', ICON.tomb, SC.KIT_SAYS.tomb + ' Click the left of the two tiles it stands in.');
+  regFam('collect', 'Collectables', 'gold', "Gold, as the crypt's. Click a placed one again for the next kind.");
+  regFam('collect', 'Collectables', 'key', "The crypt's own key: it opens that colour's doors there. Click a placed one again for the next colour.");
+  th('collect', 'Collectables', 'life', 'A life', ICON.life, 'A life, never more than three.');
+  regFam('collect', 'Collectables', 'power', 'Taken in passing: quickened hands, might or a ward, for its seconds. Click a placed one again for the next.');
+  th('creatures', 'Creatures', 'mob', 'Creature', ICON.mob, "One of the dead: the run's own unless you name it.");
+  th('creatures', 'Creatures', 'hopper', 'Skull hopper', ICON.hopper, 'A loose skull bounding in arcs either side of where it is set (its span), turning at walls and edges.');
+  th('creatures', 'Creatures', 'leech', 'Bile leech', ICON.leech, 'Lives under standing poison: set it in the poison. It bubbles, then leaps to meet the caster passing over.');
+  th('creatures', 'Creatures', 'crab', 'Coin crab', ICON.crab, 'A coin till the caster comes near; then it runs the way you paint. Click where it lies, then paint its way.');
+  regFam('creatures', 'Creatures', 'vermin', 'Vermin: a rat runs its floor; a spiderling keeps to the stone round every corner and drops from a roof. Click a placed one again for the other.');
+  th('dress', 'Dressing', 'torch', 'Torch', ICON.torch, 'A light on the back wall.');
+  regFam('dress', 'Dressing', 'snow', 'Snow in a box, in any month: over the back wall, or from an open sky. Click a placed one again for the other.');
+  regFam('dress', 'Dressing', 'tree', "A tree on the back wall, candlelit, only while Christmas is on; never in the way. Click a placed one again for the other.");
+}
+/* what a registry entry, at a form, arms: a tool, with its family and form, and what was picked (tpl) */
+function toolOf(id, f, tpl) {
+  const R = REG[id]; if (!R) return null;
+  if (!R.fam) return Object.assign(JSON.parse(JSON.stringify(R.tool)), { reg: id }, tpl ? { tpl } : {});
+  const F = FAMS[R.fam], fm = F.forms[((f | 0) % F.forms.length + F.forms.length) % F.forms.length];
+  if (F.tile) return { kind: 'tile', ch: fm.ch, reg: id, fam: R.fam, f: F.forms.indexOf(fm) };
+  return { kind: 'thing', p: fm.p || F.p, set: fm.set, extra: fm.extra, reg: id, fam: R.fam, f: F.forms.indexOf(fm), tpl };
+}
+function toolLook(tl) {                                  /* the icon, label and form of what is in hand */
+  if (tl && tl.kind === 'paint') return { ic: ICON.pick, label: 'Painting its cells', form: '' };
+  if (!tl || !tl.reg || !REG[tl.reg]) return { ic: tl && tl.kind === 'erase' ? ICON.erase : tl && tl.kind === 'pick' ? ICON.pick : ICON.select, label: tl && tl.kind === 'erase' ? 'Erase' : tl && tl.kind === 'pick' ? 'Pick from the map' : 'Select', form: '' };
+  const R = REG[tl.reg];
+  if (R.fam) { const fm = FAMS[R.fam].forms[tl.f | 0]; return { ic: fm.ic, label: R.label, form: fm.label, n: FAMS[R.fam].forms.length }; }
+  return { ic: R.ic, label: R.label, form: '' };
+}
+function arm(id, f, tpl, quiet) {
+  regAll();
+  const tl = toolOf(id, f, tpl); if (!tl) return;
+  const R = REG[id], fm = R.fam ? FAMS[R.fam].forms[tl.f] : null;
+  setTool(tl, null, (fm && fm.hint ? fm.hint + ' ' : '') + (R.hint || '') + (tpl ? ' (Picked: laid with the settings of the one it was taken from.)' : ''));
+  if (!quiet) closePops();
+}
+function cycleHand(d) { const tl = T.tool; if (!tl || !tl.fam) return; arm(tl.reg, (tl.f | 0) + (d || 1), tl.tpl, true); }
+function famOf(t) { for (const name in FAMS) { const F = FAMS[name]; if (!F.tile && F.k === t.k) return name; } return null; }
+function regOfThing(t) {                                  /* the registry entry and form a placed thing came from */
+  const fam = famOf(t); if (fam) return { id: 'fam:' + fam, f: famIndex(FAMS[fam], t) };
+  if (t.k === 'haz') return { id: 'haz:' + t.kind, f: 0 };
+  if (t.k === 'mob') return { id: t.kind === 'MOB_HOPPER' ? 'p:hopper' : t.kind === 'MOB_LEECH' ? 'p:leech' : t.kind === 'MOB_CRAB' ? 'p:crab' : 'p:mob', f: 0 };
+  return REG['p:' + t.k] ? { id: 'p:' + t.k, f: 0 } : null;
+}
+function pickAt(x, y) {
+  regAll();
+  const t = hit(x, y);
+  if (t) {
+    const r = regOfThing(t); if (!r || !REG[r.id]) { E.toast('NOTHING TO PICK THERE'); return; }
+    const tpl = JSON.parse(JSON.stringify(t)); ['id', 'x', 'y', 'tag', 'cells', 'path'].forEach(k => delete tpl[k]);
+    arm(r.id, r.f, tpl); E.toast('IN HAND: ' + REG[r.id].label.toUpperCase()); return;
+  }
+  const ch = T.map.grid[y * T.map.w + x], cut = slopeAt(x, y);
+  if (cut && cut.g && REG['slope:' + cut.g]) { arm('slope:' + cut.g); E.toast('IN HAND: ' + REG['slope:' + cut.g].label.toUpperCase()); return; }
+  const fi = FAMS.spikes.forms.findIndex(f => f.ch === ch);
+  if (fi >= 0) arm('fam:spikes', fi); else if (REG['tile:' + ch]) arm('tile:' + ch); else return;
+  E.toast('IN HAND: ' + (SC.TILE_NAMES[ch] || ch).toUpperCase());
+}
+/* the bank: nine slots kept in this browser, each an entry, its form and anything picked with it */
+function bankLoad() { try { const b = JSON.parse(localStorage.getItem('cme.sbank') || '[]'); return Array.from({ length: 9 }, (_, i) => (b[i] && REG[b[i].id] ? b[i] : null)); } catch (e) { return Array(9).fill(null); } }
+function bankSave() { try { localStorage.setItem('cme.sbank', JSON.stringify(T.bank)); } catch (e) {} }
+function bankPut(slot, v) { if (!v || !REG[v.id]) return; const i = slot != null ? slot : T.bank.findIndex(b => !b); if (i < 0) { E.toast('THE BANK IS FULL: RIGHT-CLICK A SLOT TO EMPTY IT'); return; } T.bank[i] = v; bankSave(); drawBank(); E.toast('BANKED IN ' + (i + 1)); }
+function bankOfHand() { const tl = T.tool; return tl && tl.reg ? { id: tl.reg, f: tl.f | 0, tpl: tl.tpl || undefined } : null; }
+function drawBank() {
+  const host = $('sdBank'); if (!host) return;
+  host.innerHTML = '';
+  T.bank.forEach((b, i) => {
+    const btn = document.createElement('button'); btn.type = 'button';
+    const look = b ? toolLook(toolOf(b.id, b.f, b.tpl)) : null;
+    btn.title = b ? `${i + 1}: ${look.label}${look.form ? ', ' + look.form : ''}${b.tpl ? ' (picked)' : ''}` : `${i + 1}: empty`;
+    btn.innerHTML = `<span class="k">${i + 1}</span>`;
+    if (b) { const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(look.ic, 0, 0); btn.appendChild(c); }
+    const hand = T.tool && b && T.tool.reg === b.id && (T.tool.f | 0) === (b.f | 0); btn.setAttribute('aria-pressed', String(!!hand));
+    btn.addEventListener('click', () => { if (b) arm(b.id, b.f, b.tpl); });
+    btn.addEventListener('contextmenu', e => { e.preventDefault(); T.bank[i] = null; bankSave(); drawBank(); });
+    btn.addEventListener('dragover', e => { e.preventDefault(); btn.classList.add('drop'); });
+    btn.addEventListener('dragleave', () => btn.classList.remove('drop'));
+    btn.addEventListener('drop', e => { e.preventDefault(); btn.classList.remove('drop'); try { bankPut(i, JSON.parse(e.dataTransfer.getData('text/plain'))); } catch (er) {} });
+    host.appendChild(btn);
+  });
+}
+function drawHand() {
+  const host = $('sdHand'); if (!host) return;
+  const look = toolLook(T.tool);
+  host.innerHTML = '';
+  const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(look.ic, 0, 0); host.appendChild(c);
+  const d = document.createElement('div'); d.innerHTML = `${esc(look.label)}<small>${look.form ? esc(look.form) + (look.n > 1 ? ` (R: the next of ${look.n})` : '') : T.tool && T.tool.tpl ? 'as picked' : 'in hand'}${look.form && T.tool.tpl ? ', as picked' : ''}</small>`; host.appendChild(d);
+}
+function closePops() { document.querySelectorAll('#sdMain .sdpop').forEach(p => { p.hidden = true; }); document.querySelectorAll('#sdCats .btn').forEach(b => b.setAttribute('aria-expanded', 'false')); }
+function openPop(cat, btn) {
+  const pop = $('sdPop_' + cat), was = !pop.hidden;
+  closePops(); if (was) return;
+  const r = btn.getBoundingClientRect(), left = $('sdLeft').getBoundingClientRect();
+  pop.style.left = (left.right + 6) + 'px'; pop.style.top = Math.max(8, Math.min(r.top, window.innerHeight - 260)) + 'px';
+  pop.style.maxHeight = (window.innerHeight - Math.max(8, Math.min(r.top, window.innerHeight - 260)) - 16) + 'px';
+  pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+}
+function buildTools() {
+  regAll();
+  const mode = (label, ic, tool, hint) => { const b = document.createElement('button'); b.className = 'tool'; b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(ic, 0, 0); b.appendChild(c); b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', () => { setTool(tool, b, hint); closePops(); }); $('sdMode').appendChild(b); return b; };
+  T.selectBtn = mode('Select', ICON.select, { kind: 'select' }, 'Choose a thing to change it; drag it to move it. Choose nothing for the passage itself.');
+  mode('Erase', ICON.erase, { kind: 'erase' }, 'Click a thing to take it away.');
+  T.pickBtn = mode('Pick', ICON.pick, { kind: 'pick' }, 'Click a tile or a thing on the map: the tool that lays it, with its settings, is in hand. Or Alt-click, or the middle button, with any tool.');
+  CATS.forEach(([cat, name]) => {
+    const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = name; b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', () => openPop(cat, b)); $('sdCats').appendChild(b);
+    const pop = document.createElement('div'); pop.className = 'slab sdpop'; pop.id = 'sdPop_' + cat; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', name);
+    let sub = null, grid = null;
+    REG_ORDER.filter(id => REG[id].cat === cat).forEach(id => {
+      const R = REG[id];
+      if (R.sub !== sub) {
+        sub = R.sub;
+        let host = pop;                                  /* the crypt's traps, many: folded away under one heading */
+        if (/^The crypt's traps/.test(sub)) {
+          let det = pop.querySelector('details.sdtraps');
+          if (!det) { det = document.createElement('details'); det.className = 'sdtraps'; det.innerHTML = "<summary>THE CRYPT'S TRAPS, BY RUN</summary>"; pop.appendChild(det); }
+          host = det;
+        }
+        const h = document.createElement('h3'); h.textContent = sub.replace(/^The crypt's traps: /, '').toUpperCase(); host.appendChild(h);
+        grid = document.createElement('div'); grid.className = 'tools'; host.appendChild(grid);
+        if (sub === 'Slopes') { const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<label><input type="checkbox" id="sdSlLeft"> Rising leftward</label><label><input type="checkbox" id="sdSlCeil"> Hanging from a roof</label>'; pop.insertBefore(row, grid.nextSibling); }
+      }
+      const btn = document.createElement('button'); btn.className = 'tool'; btn.type = 'button'; btn.setAttribute('aria-pressed', 'false'); btn.dataset.reg = id; btn.draggable = true;
+      const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(R.ic, 0, 0); btn.appendChild(c);
+      btn.appendChild(document.createTextNode(R.label));
+      if (R.fam) { const sm = document.createElement('small'); sm.textContent = 'x' + FAMS[R.fam].forms.length; btn.appendChild(sm); }
+      btn.title = R.hint + ' Right-click to bank it.';
+      btn.addEventListener('click', () => arm(id, T.tool && T.tool.reg === id ? T.tool.f : 0));
+      btn.addEventListener('contextmenu', e => { e.preventDefault(); bankPut(null, { id, f: T.tool && T.tool.reg === id ? T.tool.f | 0 : 0 }); });
+      btn.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', JSON.stringify({ id, f: T.tool && T.tool.reg === id ? T.tool.f | 0 : 0 })); });
+      grid.appendChild(btn);
+    });
+    $('sdMain').appendChild(pop);
+  });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest || (!e.target.closest('.sdpop') && !e.target.closest('#sdCats'))) closePops(); }, true);
+  $('sdBankHand').addEventListener('click', () => { const v = bankOfHand(); if (!v) { E.toast('NOTHING IN HAND TO BANK'); return; } bankPut(null, v); });
+  T.bank = bankLoad(); drawBank(); drawHand();
+}
+ICON.pick = icon(g => { g.strokeStyle = '#d8d0bd'; g.lineWidth = 2; g.beginPath(); g.moveTo(3, 13); g.lineTo(10, 6); g.stroke(); g.fillStyle = '#e9c24c'; g.fillRect(9, 2, 5, 5); g.fillStyle = '#17141b'; g.fillRect(2, 12, 3, 3); });
+
 /* ---- history ---- */
 const snap = () => JSON.stringify(T.map);
 function change(fn, quiet) {
@@ -139,24 +357,27 @@ function draft() { try { localStorage.setItem('cme.sdraft', JSON.stringify({ id:
 let cv = null, g = null;
 function build() {
   const st = document.createElement('style');                    /* the page's .main is a grid, which [hidden] alone does not hide */
-  st.textContent = '#app > .main[hidden] { display: none; } #sdMain h2 { margin-bottom: 2px; }';
+  st.textContent = '#app > .main[hidden] { display: none; } #sdMain h2 { margin-bottom: 2px; }'
+    + ' .sdcats { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; } .sdcats .btn { font-size: 11px; padding: 6px 4px; } .sdcats .btn[aria-expanded=true] { color: var(--gold); border-color: var(--slab-lo) var(--slab-hi) var(--slab-hi) var(--slab-lo); background: var(--well); }'
+    + ' .sdbank { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .sdbank button { position: relative; min-height: 46px; background: var(--well); border: 2px solid var(--slab-lo); cursor: pointer; padding: 2px; color: var(--bone); }'
+    + ' .sdbank button canvas, .sdhand canvas { width: 28px; height: 28px; image-rendering: pixelated; } .sdbank button .k { position: absolute; left: 3px; top: 0; font-size: 14px; color: var(--dim); }'
+    + ' .sdbank button[aria-pressed=true] { border-color: var(--gold); } .sdbank button.drop { border-color: var(--green); }'
+    + ' .sdhand { display: flex; gap: 8px; align-items: center; padding: 4px 6px; background: var(--well); min-height: 40px; font-size: 18px; } .sdhand small { color: var(--dim); display: block; font-size: 15px; }'
+    + ' .sdpop { position: fixed; z-index: 40; width: min(470px, calc(100vw - 40px)); overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.6); }'
+    + ' .sdpop[hidden] { display: none; } .sdpop h3 { margin-top: 2px; } .sdpop .tool small { color: var(--dim); font-size: 14px; margin-left: 2px; }';
   document.head.appendChild(st);
   const main = document.createElement('div');
   main.className = 'main'; main.id = 'sdMain'; main.hidden = true;
   main.innerHTML = `
-    <aside class="col left slab" aria-label="Side passage tools">
+    <aside class="col left slab" aria-label="Side passage tools" id="sdLeft">
       <h2>A SIDE PASSAGE</h2>
       <div class="tools" id="sdMode"></div>
-      <details open><summary>TILES</summary><div class="tools" id="sdTiles" style="margin-top:6px"></div></details>
-      <details open><summary>WAYS AND HAZARDS</summary><div class="tools" id="sdWays" style="margin-top:6px"></div></details>
-      <details open><summary>THINGS</summary><div class="tools" id="sdThings" style="margin-top:6px"></div></details>
-      <details open><summary>SLOPES</summary><div class="tools" id="sdSlopes" style="margin-top:6px"></div>
-        <div class="row" style="margin-top:4px"><label><input type="checkbox" id="sdSlLeft"> Rising leftward</label><label><input type="checkbox" id="sdSlCeil"> Hanging from a roof</label></div></details>
-      <details open><summary>SMALL THINGS THAT MOVE</summary><div class="tools" id="sdSmall" style="margin-top:6px"></div></details>
-      <details open><summary>GATES, PLATES, WATER</summary><div class="tools" id="sdWorks" style="margin-top:6px"></div></details>
-      <details open><summary>THE BUILDER'S KIT</summary><div class="tools" id="sdKit" style="margin-top:6px"></div></details>
-      <details open><summary>THINGS TO DODGE</summary><div class="tools" id="sdDodge" style="margin-top:6px"></div></details>
-      <details><summary>THE CRYPT'S TRAPS</summary><div id="sdTraps" style="margin-top:6px;display:flex;flex-direction:column;gap:8px"></div></details>
+      <div class="sdhand" id="sdHand" title="What is in hand. R: its next form. I: pick from the map (or Alt-click, or the middle button)."></div>
+      <div class="sdcats" id="sdCats"></div>
+      <h3 style="margin-top:4px">THE BANK</h3>
+      <div class="sdbank" id="sdBank"></div>
+      <p class="note" style="font-size:16px;margin:0">Keys 1 to 9 take from the bank. Right-click a tool to bank it, or drag it to a slot; right-click a slot to empty it.</p>
+      <button class="btn" id="sdBankHand" type="button">BANK WHAT IS IN HAND</button>
     </aside>
     <section class="mapwrap slab" aria-label="Side passage">
       <div class="maptools">
@@ -181,78 +402,7 @@ function build() {
     </aside>`;
   $('app').insertBefore(main, $('status'));
   cv = $('sdMap'); g = cv.getContext('2d');
-  const tb = (host, label, ic, tool, hint) => {
-    const b = document.createElement('button'); b.className = 'tool'; b.type = 'button'; b.setAttribute('aria-pressed', 'false');
-    const c = document.createElement('canvas'); c.width = c.height = 16; c.getContext('2d').drawImage(ic, 0, 0); b.appendChild(c);
-    b.appendChild(document.createTextNode(label)); b.addEventListener('click', () => setTool(tool, b, hint)); $(host).appendChild(b); return b;
-  };
-  T.selectBtn = tb('sdMode', 'Select', ICON.select, { kind: 'select' }, 'Choose a thing to change it; drag it to move it. Choose nothing for the passage itself.');
-  tb('sdMode', 'Erase', ICON.erase, { kind: 'erase' }, 'Click a thing to take it away.');
-  const SPIKE_SAYS = { '^': 'Spikes up from a floor: harm to what stands in them.', v: 'Spikes down from a roof: paint them under stone; harm to a head that rises into them.',
-    '<': 'Spikes pointing left, out of a wall on their right: paint them beside the wall; harm to what walks or falls against them.',
-    '>': 'Spikes pointing right, out of a wall on their left: paint them beside the wall; harm to what walks or falls against them.',
-    '*': 'A spiked block: stone, solid, with points on every side; harm from whichever side it is touched, stood on or struck from below.' };
-  SC.TILES.split('').filter(ch => ch !== 'S' && ch !== 'W').forEach(ch => tb('sdTiles', SC.TILE_NAMES[ch], TILE[ch], { kind: 'tile', ch }, (SPIKE_SAYS[ch] ? SPIKE_SAYS[ch] + ' ' : 'Paint ' + SC.TILE_NAMES[ch].toLowerCase() + '. ') + 'Shift and drag for a box of it.'));
-  tb('sdWays', 'Doorway', ICON.door, { kind: 'thing', p: 'door' }, 'Click the tile a doorway stands on its foot in; it is two tiles high. Up goes through it.');
-  tb('sdWays', 'Goal doorway', ICON.goal, { kind: 'thing', p: 'goal' }, 'Leaving by the goal finishes the passage: a life back.');
-  tb('sdWays', 'Platform', ICON.plat, { kind: 'thing', p: 'plat' }, 'A platform that goes back and forth. Its way, distance and speed are in CHOSEN.');
-  tb('sdWays', 'Lift', ICON.plat, { kind: 'thing', p: 'lift' }, 'A platform that goes up and down.');
-  tb('sdWays', 'Switched ledge', ICON.ledge, { kind: 'thing', p: 'ledge' }, 'A ledge a trigger lays and takes up: OFF at the start leaves it out till an ON.');
-  tb('sdWays', 'Falling block', ICON.fall, { kind: 'thing', p: 'fall' }, 'It shakes when stood on, falls, and comes back.');
-  tb('sdWays', 'Poison flow', ICON.flow, { kind: 'thing', p: 'flow' }, 'A box the poison fills and drains on a clock. Click its top left tile.');
-  tb('sdWays', 'Torch', ICON.torch, { kind: 'thing', p: 'torch' }, 'A light on the back wall.');
-  tb('sdWays', 'Falling snow', ICON.snow, { kind: 'thing', p: 'snow' }, 'Snow falling over the back wall in a box, in any month. Its size is in CHOSEN.');
-  tb('sdWays', 'Snow from an open sky', ICON.snow, { kind: 'thing', p: 'snowsky' }, 'The back wall broken away onto a night sky in a box, snow coming through, in any month.');
-  tb('sdWays', 'Christmas tree: Ossuary Fir', ICON.tree, { kind: 'thing', p: 'tree' }, 'A tree on the back wall, its foot on the tile\'s foot, candlelit: only while Christmas is on. Never in the way.');
-  tb('sdWays', 'Christmas tree: Mourning Yew', ICON.tree, { kind: 'thing', p: 'treeyew' }, 'A tree on the back wall, its foot on the tile\'s foot, candlelit: only while Christmas is on. Never in the way.');
-  tb('sdThings', 'Creature', ICON.mob, { kind: 'thing', p: 'mob' }, "One of the dead: the run's own unless you name it.");
-  SC.GOLD.forEach(it => tb('sdThings', GOLD_NAMES[it], ICON.gold, { kind: 'thing', p: 'gold', it }, 'Gold, as the crypt\'s.'));
-  [0, 2, 1].forEach(c => tb('sdThings', SC.KEYS[c] + ' key', ICON['key' + c], { kind: 'thing', p: 'key', c }, 'The crypt\'s own key: it opens that colour\'s doors there.'));
-  tb('sdThings', 'A life', ICON.life, { kind: 'thing', p: 'life' }, 'A life, never more than three.');
-  tb('sdThings', 'Switch', ICON.switch, { kind: 'thing', p: 'switch' }, "Thrown with Up; a trigger can listen to it, and it can fire the crypt's own triggers.");
-  tb('sdThings', 'Timed switch', ICON.switch, { kind: 'thing', p: 'tswitch' }, 'Thrown with Up, it goes back by itself after its seconds, a metronome quickening the while. Bind it in TRIGGERS with FLIP or ON and OFF.');
-  SC.POWERS.forEach(k => tb('sdThings', SC.POWER_NAMES[k], ICON['power_' + k], { kind: 'thing', p: 'power', pw: k }, {
-    RAPID: 'Taken in passing: casting twice as quick for its seconds.', MIGHT: 'Taken in passing: harm doubled for its seconds; the caster glows red.', WARD: 'Taken in passing: nothing harms the caster for its seconds.' }[k]));
-  tb('sdWorks', 'Gate', ICON.gate, { kind: 'thing', p: 'gate' }, 'Bars across a box, shut till a trigger opens them. Its size is in CHOSEN.');
-  tb('sdWorks', 'Pressure plate', ICON.plate, { kind: 'thing', p: 'plate' }, 'Pressed while the caster, or something loose, stands on it. Bind it in TRIGGERS.');
-  tb('sdWorks', 'Unseen zone', ICON.zone, { kind: 'thing', p: 'zone' }, 'A box never seen: pressed while the caster is in it. Bind it in TRIGGERS.');
-  tb('sdWorks', 'Water', ICON.current, { kind: 'thing', p: 'current' }, 'Water running through a box: it carries what is loose and pushes the caster. Its way is in CHOSEN.');
-  tb('sdWorks', 'Poisoned water', ICON.pcurrent, { kind: 'thing', p: 'pcurrent' }, 'The same, and it bites.');
-  Object.keys(SC.GRADES).forEach(g => { const G = SC.GRADES[g];   /* slopes (2k) */
-    tb('sdSlopes', G.name, slopeIcon(g), { kind: 'slope', g }, `${G.name}: ${G.says} Click stone, brick or slate to cut it; click it again for the grade's next piece, and after its last, uncut. Drag left to right to lay a ramp piece by piece.`); });
-  tb('sdSlopes', 'Uncut', ICON.erase, { kind: 'slope', g: null }, 'Click a cut tile to make it whole again.');
-  tb('sdSmall', 'Rat', ICON.rat, { kind: 'thing', p: 'rat' }, 'Vermin: runs its floor back and forth, turning at walls, edges and spikes; bites as it passes (a nudge). One spell kills it. Not a creature: no record, nothing kept.');
-  tb('sdSmall', 'Spiderling', ICON.ling, { kind: 'thing', p: 'ling' }, 'Vermin: follows the stone round every corner, floor, wall and ceiling; on a ceiling it drops on the caster passing under. Place it on any face of stone.');
-  tb('sdSmall', 'Skull hopper', ICON.hopper, { kind: 'thing', p: 'hopper' }, 'A loose skull bounding in arcs either side of where it is set (its span), turning at walls and edges. A creature: its page, its souls.');
-  tb('sdSmall', 'Bile leech', ICON.leech, { kind: 'thing', p: 'leech' }, 'Lives under standing poison: set it in the poison. It bubbles, then leaps to meet the caster passing over, and falls back in.');
-  tb('sdSmall', 'Coin crab', ICON.crab, { kind: 'thing', p: 'crab' }, 'A coin till the caster comes near; then it runs the way you paint, to the place you paint, and waits there. Caught or struck, its gold is yours. Click where it lies, then paint its way.');
-  tb('sdKit', 'Hanging chain', ICON.chain, { kind: 'thing', p: 'chain' }, SC.KIT_SAYS.chain + ' Click its top tile.');
-  tb('sdKit', 'Springboard', ICON.spring, { kind: 'thing', p: 'spring' }, SC.KIT_SAYS.spring);
-  tb('sdKit', 'Wet slate', TILE.S, { kind: 'tile', ch: 'S' }, 'Paint wet slate: a floor slow to start on and slow to stop (TUNING: slate). Shift and drag for a box of it.');
-  tb('sdKit', 'Cobweb', TILE.W, { kind: 'tile', ch: 'W' }, 'Paint cobweb: it slows the caster and what flies through it (TUNING: web); fire burns it away, and it runs from strand to strand. Shift and drag for a box of it.');
-  tb('sdKit', 'Cracked masonry', ICON.crack, { kind: 'thing', p: 'crack' }, SC.KIT_SAYS.crack);
-  tb('sdKit', 'Bell stones A', ICON.stoneA, { kind: 'thing', p: 'stoneA' }, SC.KIT_SAYS.stone);
-  tb('sdKit', 'Bell stones B', ICON.stoneB, { kind: 'thing', p: 'stoneB' }, SC.KIT_SAYS.stone);
-  tb('sdKit', 'Bell', ICON.bell, { kind: 'thing', p: 'bell' }, SC.KIT_SAYS.bell);
-  tb('sdKit', 'Ghost stone', ICON.ghost, { kind: 'thing', p: 'ghost' }, SC.KIT_SAYS.ghost);
-  tb('sdKit', 'Press', ICON.press, { kind: 'thing', p: 'press' }, SC.KIT_SAYS.press + ' Click the top left tile of its slot.');
-  tb('sdKit', 'Sarcophagus', ICON.tomb, { kind: 'thing', p: 'tomb' }, SC.KIT_SAYS.tomb + ' Click the left of the two tiles it stands in.');
-  tb('sdKit', 'Bone-mill belt', ICON.belt, { kind: 'thing', p: 'belt' }, SC.KIT_SAYS.belt + ' Click its left end, in the floor row.');
-  tb('sdDodge', 'Fire spout', ICON.spout, { kind: 'thing', p: 'spout' }, SC.DODGE_SAYS.spout + ' Click the tile in the wall it spits from; its way is in CHOSEN.');
-  tb('sdDodge', 'Aimed spout', ICON.spoutaim, { kind: 'thing', p: 'spoutaim' }, SC.DODGE_SAYS.spout + ' This one turns to the caster.');
-  tb('sdDodge', 'Leaping fireball', ICON.leap, { kind: 'thing', p: 'leap' }, SC.DODGE_SAYS.leap);
-  tb('sdDodge', 'Fire wheel', ICON.wheel, { kind: 'thing', p: 'wheel' }, SC.DODGE_SAYS.wheel + ' Click its hub.');
-  tb('sdDodge', 'Spikes from the floor', ICON.jut, { kind: 'thing', p: 'jutN' }, SC.DODGE_SAYS.jut + ' Click the leftmost open tile over the floor.');
-  tb('sdDodge', 'Spikes from a roof', ICON.jut, { kind: 'thing', p: 'jutS' }, SC.DODGE_SAYS.jut + ' Click the leftmost open tile under the roof.');
-  tb('sdDodge', 'Spikes from a wall', ICON.jut, { kind: 'thing', p: 'jutE' }, SC.DODGE_SAYS.jut + ' Click the top open tile beside the wall; turn them in CHOSEN.');
-  tb('sdDodge', 'Flamethrower', ICON.flame, { kind: 'thing', p: 'flame' }, SC.DODGE_SAYS.flame + ' Click its nozzle\'s tile.');
-  tb('sdDodge', 'Bellows', ICON.bellows, { kind: 'thing', p: 'bellows' }, SC.DODGE_SAYS.bellows + ' Click its tile; its way, strength and reach are in CHOSEN.');
-  const runs = (E.DATA.hazards && E.DATA.hazards.fixed) || [], RUNS = ['THE CRYPTS', 'THE CATACOMBS', 'THE HOLLOWS', 'THE DEEP'];
-  runs.forEach((fixed, r) => {
-    const kinds = [...fixed, ...(E.DATA.hazards.arise[r] || []), E.DATA.hazards.sapper[r]].filter(k => k && SC.HAZ_FAMILY[k]);
-    const box = document.createElement('div'); box.innerHTML = `<h3>${RUNS[r]}</h3><div class="tools" id="sdTrap${r}" style="margin-top:4px"></div>`; $('sdTraps').appendChild(box);
-    kinds.forEach(k => tb('sdTrap' + r, SC.HAZ_NAMES[k] || k, ICON['haz_' + SC.HAZ_FAMILY[k]], { kind: 'thing', p: 'haz', hz: k }, `${SC.HAZ_NAMES[k]}: ${SC.FAMILY_SAYS[SC.HAZ_FAMILY[k]]}. Click a tile for it, then paint its cells.`));
-  });
+  buildTools();
   $('sdUndo').addEventListener('click', undo); $('sdRedo').addEventListener('click', redo);
   $('sdGrid').addEventListener('click', e => { T.grid = !T.grid; e.target.setAttribute('aria-pressed', String(T.grid)); draw(); });
   $('sdZoomIn').addEventListener('click', () => zoom(1)); $('sdZoomOut').addEventListener('click', () => zoom(-1));
@@ -262,9 +412,14 @@ function build() {
 }
 function setTool(tool, btn, hint) {
   T.tool = tool;
-  document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', String(btn ? b === btn : !!(tool.reg && b.dataset.reg === tool.reg))));
   $('sHint').textContent = hint || '';
-  cv.style.cursor = tool.kind === 'select' ? 'default' : 'crosshair';
+  cv.style.cursor = tool.kind === 'select' ? 'default' : tool.kind === 'pick' ? 'copy' : 'crosshair';
+  if (tool.fam) {                                  /* a family's button shows the form in hand */
+    const c = document.querySelector(`#sdMain .tool[data-reg="${tool.reg}"] canvas`);
+    if (c) { const x = c.getContext('2d'); x.clearRect(0, 0, 16, 16); x.drawImage(FAMS[tool.fam].forms[tool.f | 0].ic, 0, 0); }
+  }
+  drawHand(); drawBank();
 }
 const ZOOMS = [8, 12, 16, 20, 24, 32, 40, 48];
 function zoom(d) { const i = Math.max(0, Math.min(ZOOMS.length - 1, ZOOMS.indexOf(T.zoom) + d)); T.zoom = ZOOMS[i]; $('sdZoom').textContent = T.zoom + ' PX'; draw(); }
@@ -516,11 +671,28 @@ function slopeSet(x, y, cont) {
   m.cuts.push({ x, y, l: segs[k][0], r: segs[k][1], ceil, g: tl.g, k });
 }
 function down(e) {
-  if (e.button !== 0 || !T.map) return;
+  if (!T.map || (e.button !== 0 && e.button !== 1)) return;
+  if (e.button === 1) e.preventDefault();
   cv.setPointerCapture(e.pointerId);
   const [x, y] = cell(e);
   if (!inMap(x, y)) return;
   const tl = T.tool;
+  if (e.button === 1 || e.altKey || tl.kind === 'pick') { pickAt(x, y); return; }   /* the pick: what lays this, in hand */
+  if (tl.fam) {                                    /* a family's tool on one of its own: that one takes the next form */
+    const F = FAMS[tl.fam];
+    if (F.tile) {
+      const ch = T.map.grid[y * T.map.w + x], fi = F.forms.findIndex(f => f.ch === ch);
+      if (fi >= 0) { const nf = (fi + 1) % F.forms.length; change(() => { T.map.grid[y * T.map.w + x] = F.forms[nf].ch; }); arm(tl.reg, nf, null, true); return; }
+    } else {
+      const t = hit(x, y);
+      if (t && t.k === F.k) {
+        const nf = (famIndex(F, t) + 1) % F.forms.length;
+        change(() => { Object.assign(t, JSON.parse(JSON.stringify(F.forms[nf].set)));
+          if (t.k === 'jut') t.n = Math.max(1, Math.min(t.n, t.way === 'N' || t.way === 'S' ? T.map.w - t.x : T.map.h - t.y)); });
+        T.sel = t.id; arm(tl.reg, nf, tl.tpl, true); setTab('inspect'); draw(); return;
+      }
+    }
+  }
   if (tl.kind === 'tile') {
     if (e.shiftKey) { T.drag = { rect: { x0: x, y0: y, x1: x, y1: y } }; draw(); return; }
     T.drag = { paint: true, before: snap() }; paint(x, y); draw(); return;
@@ -538,13 +710,18 @@ function down(e) {
     return;
   }
   if (tl.kind === 'thing' && tl.p === 'haz') {
-    change(() => { const o = SC.add(T.map, { k: 'haz', kind: tl.hz, x, y, cells: [[x, y]], zone: false, safe: false, clock: { every: 4, give: 1, first: 2 }, enter: null, harm: -1, chance: -1, warn: -1, stays: 6, tag: SC.newTag(T.map, 'trap') }); T.sel = o.id; });
-    T.tool = { kind: 'paint', id: T.sel }; document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', 'false'));
-    $('sHint').textContent = 'Painting its cells: click each, in the order it goes. Esc when done.'; setTab('inspect'); return;
+    change(() => { const o = SC.add(T.map, Object.assign({ k: 'haz', kind: tl.hz, zone: false, safe: false, clock: { every: 4, give: 1, first: 2 }, enter: null, harm: -1, chance: -1, warn: -1, stays: 6 },
+      tl.tpl ? JSON.parse(JSON.stringify(tl.tpl)) : {}, { k: 'haz', kind: tl.hz, x, y, cells: [[x, y]], tag: SC.newTag(T.map, 'trap') })); if (o.enter && tl.tpl) o.enter = null; T.sel = o.id; });
+    const back = { reg: tl.reg, f: tl.f, tpl: tl.tpl };
+    T.tool = { kind: 'paint', id: T.sel, back }; document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    $('sHint').textContent = 'Painting its cells: click each, in the order it goes. Esc when done, and the trap is in hand again.'; setTab('inspect'); return;
   }
   if (tl.kind === 'thing') {
     if (tl.p === 'door' && y < 1) { E.toast('A DOORWAY STANDS TWO TILES HIGH: NOT ON THE TOP ROW'); return; }
-    const proto = Object.assign(JSON.parse(JSON.stringify(PROTO[tl.p] || { k: tl.p })), tl.it ? { it: tl.it } : {}, tl.c != null ? { c: tl.c } : {}, tl.pw ? { kind: tl.pw } : {});
+    const proto = Object.assign(JSON.parse(JSON.stringify(PROTO[tl.p] || { k: tl.p })), tl.it ? { it: tl.it } : {}, tl.c != null ? { c: tl.c } : {}, tl.pw ? { kind: tl.pw } : {},
+      JSON.parse(JSON.stringify(tl.extra || {})), JSON.parse(JSON.stringify(tl.set || {})), tl.tpl ? JSON.parse(JSON.stringify(tl.tpl)) : {});   /* a family's form; what was picked */
+    if (proto.k === 'mob' && proto.kind === 'MOB_CRAB') proto.cells = [];
+    if (proto.k === 'jut') proto.n = Math.max(1, Math.min(proto.n, proto.way === 'N' || proto.way === 'S' ? T.map.w - x : T.map.h - y));
     if (proto.k === 'door') { const used = new Set(T.map.things.filter(t => t.k === 'door').map(t => t.link)); let l = proto.goal ? proto.link : 0; while (used.has(l) && l < 15) l++; proto.link = l; }
     if (proto.k === 'flow') { proto.w = Math.min(proto.w, T.map.w - x); proto.h = Math.min(proto.h, T.map.h - y); }
     if (proto.k === 'plat' || proto.k === 'ledge') proto.w = Math.min(proto.w, T.map.w - x);
@@ -555,7 +732,7 @@ function down(e) {
     if (['gate', 'plate', 'zone', 'current', 'switch', 'ledge', 'crack', 'bell', 'stone', 'ghost', 'press', 'belt', 'chain', 'spout', 'leap', 'wheel', 'jut', 'flame', 'bellows'].includes(proto.k)) proto.tag = SC.newTag(T.map, proto.k === 'current' ? 'water' : proto.k);
     change(() => { const o = SC.add(T.map, Object.assign(proto, { x, y })); T.sel = o.id; });
     if (proto.k === 'mob' && proto.kind === 'MOB_CRAB') {           /* a coin crab: straight on to painting its way */
-      T.tool = { kind: 'paint', id: T.sel }; document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      T.tool = { kind: 'paint', id: T.sel, back: { reg: tl.reg, f: tl.f, tpl: tl.tpl } }; document.querySelectorAll('#sdMain .tool').forEach(b => b.setAttribute('aria-pressed', 'false')); drawHand();
       $('sHint').textContent = 'Painting the coin crab\'s way: click each tile from beside it, in the order it runs; the last is where it runs to. Esc when done.'; setTab('inspect'); draw(); return;
     }
     setTab('inspect'); return;
@@ -1082,7 +1259,10 @@ SideUI.key = e => {                                  /* the keys the editor's ow
   if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); SideUI.save(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); removeSelected(); }
-  else if (k === 'escape') { setTool({ kind: 'select' }, T.selectBtn, ''); T.sel = null; T.hl = null; refresh(); }
+  else if (k === 'escape') { const bk = T.tool && T.tool.back; closePops(); if (bk && REG[bk.reg]) arm(bk.reg, bk.f, bk.tpl); else setTool({ kind: 'select' }, T.selectBtn, ''); T.sel = null; T.hl = null; refresh(); }
+  else if (k === 'r') cycleHand(e.shiftKey ? -1 : 1);
+  else if (k === 'i') setTool({ kind: 'pick' }, T.pickBtn, 'Click a tile or a thing on the map: the tool that lays it, with its settings, is in hand.');
+  else if (/^[1-9]$/.test(k)) { const b = T.bank && T.bank[+k - 1]; if (b) arm(b.id, b.f, b.tpl); }
   else if (k === 'v') setTool({ kind: 'select' }, T.selectBtn, 'Choose a thing; drag it to move it.');
   else if (k === '+' || k === '=') zoom(1);
   else if (k === '-') zoom(-1);
