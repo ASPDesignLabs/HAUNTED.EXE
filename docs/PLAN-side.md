@@ -837,4 +837,19 @@ Not played by hand; nothing under Wine. Open: the owner's word on the sheet and 
 - `make asan`: the passage with all six layers, under the ossuary and the sky, 90 s each: clean.
 - The cost: a frame of that passage 0.78 ms with the far wall alone, 2.47 ms with all six layers over the ossuary (2.36 under the sky),
   the native harness; slower in the browser. Not played by hand; nothing under Wine. Open: the owner's word on the sheet.
+- A second pass at the owner's word ("a bit basic ... weathered, damaged, decaying"; then "blinking red eyes ... sparse" in the far wall),
+  in its own part, `draw/side_behind.c`. Each layer's pieces drawn once, four ways damaged, into a store when the layers change
+  (`ly_build`), then copied: arches of ashlar piers and voussoirs under rubble masonry, a crown ruined, one fallen, one sagging, one
+  crumbling under ivy, rubble at their feet; fluted pillars in drums on a torus, whole, snapped high, a stump, one bitten; chains of
+  rusted links ending in a hook, manacles, a split link, a gibbet with what is left in it; webs torn and sagging, dust in them,
+  something wrapped; roots tapering and forking with their hairs, earth clinging, some dead and grey. All the stone chipped, cracked,
+  stained by water, mossed where it faces up. The ossuary's skulls whole, jawless, split, tipped or gone, bones snapped, niches fallen
+  in or heaped, webs in corners; the cavern in beds with veins of salts and wet streaks; the sky's clouds torn rags lit near a cratered
+  moon. The far wall keeps its stones, and has eyes: a pair in about one cell in nine (72 by 56 pixels of the far layer), red, each
+  blinking in its own time and away a while. Drawing only: the far wall's frames against the build before differ only in 105 red
+  pixels over 20 frames; the dream's logs (the crypt, seed 1, 1,500 s; passage 0, 240 s) line for line; `make asan` clean, the dream in
+  the passage under the far wall, the cavern and all six under the sky.
+- Its cost: the ossuary and the cavern kept as the view moves, only what comes into view drawn (`bk_store`); the sky's clouds and the
+  mist worked out a pixel in two. A frame of `fixtures/side_backs.txt`, the native harness: the far wall 0.23 ms, the ossuary 0.28, the
+  cavern 0.32, the sky 2.0; all six layers over the ossuary 2.1, under the sky 3.6 (before the store, the cavern alone was 11.2).
 

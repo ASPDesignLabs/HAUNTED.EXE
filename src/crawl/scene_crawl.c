@@ -274,6 +274,7 @@
 
 /* A side passage drawn (docs/PLAN-side.md) */   /* side (PLAN-side) */
 #include "draw/side.c"
+#include "draw/side_behind.c"                                      /* what is behind a passage: its background and layers of pieces (2n) */
 
 /* crawl_render: the frame's order; the music's side (music_frame); touch's stones (crawl_stage); the scene itself */
 #include "draw/frame.c"
